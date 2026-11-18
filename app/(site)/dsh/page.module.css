@@ -1,0 +1,103 @@
+.page {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: clamp(4rem, 12vh, 9rem) 1.5rem 6rem;
+  font-family: var(--font-source-serif), Georgia, serif;
+  color: #16150f;
+}
+
+.nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-family: var(--font-instrument), system-ui, sans-serif;
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: clamp(3rem, 8vh, 5rem);
+}
+
+.nav a {
+  border-bottom: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  padding-bottom: 0.15rem;
+}
+
+.kicker {
+  font-family: var(--font-instrument), system-ui, sans-serif;
+  font-size: 0.76rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.55;
+  margin-bottom: 1rem;
+}
+
+.title {
+  font-size: clamp(2rem, 5vw, 3rem);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  margin-bottom: 1.5rem;
+}
+
+.lede {
+  font-size: 1.18rem;
+  line-height: 1.65;
+  max-width: 38rem;
+  margin-bottom: 2.5rem;
+}
+
+.section {
+  margin-top: 3rem;
+  padding-top: 2rem;
+  border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.h2 {
+  font-family: var(--font-instrument), system-ui, sans-serif;
+  font-size: 0.82rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.6;
+  margin-bottom: 1rem;
+}
+
+.body p,
+.body li {
+  font-size: 1.02rem;
+  line-height: 1.7;
+}
+
+.body p + p {
+  margin-top: 0.9rem;
+}
+
+.body ul {
+  list-style: none;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.body li {
+  padding-left: 1.1rem;
+  position: relative;
+}
+
+.body li::before {
+  content: "—";
+  position: absolute;
+  left: 0;
+  opacity: 0.4;
+}
+
+.meta {
+  font-family: var(--font-instrument), system-ui, sans-serif;
+  font-size: 0.8rem;
+  opacity: 0.6;
+  margin-top: 3.5rem;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.inline {
+  border-bottom: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+}
