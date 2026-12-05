@@ -44,6 +44,25 @@ One accent, used at small scale. Nothing is highlighted with a filled background
 The drop cap on the About paragraph, the rhythm of hairlines, and a small cup of tea under
 the portrait. The cup is the only ornament. Its steam is the only ambient motion.
 
+## Papers
+
+A paper page is the same paper as the home page, with one more voice: the figure.
+
+- **Header:** a small label and venue, the title with one italic moss phrase, the authors
+  with numbered affiliations, and a 240px aside for the venue, the date, and the contents.
+- **Figures:** hand-built from HTML and SVG. Ink on paper, 1.3px lines, no fills, no boxes.
+  Moss marks the one comparison that matters in each figure. All numbers use Instrument Sans
+  with tabular figures.
+- **Controls:** text choices on a moss rule, in the radio group pattern. No buttons with a
+  fill, no sliders.
+- **Motion:** a stem or a dot moves in 220 to 420ms with the site ease-out. Each figure shows
+  its default state with no JavaScript, and stays still for reduced motion.
+- **Code and math:** Source Code Pro on a left hairline, with ink, muted, and moss tokens.
+  KaTeX sets the math.
+- **Signature of the Audio Grounding page:** the transcript as serif text, with two stems on
+  each text unit. The ink stem is the loss with the clip's own audio. The moss stem is the
+  loss with different audio. The gap between them is the result of the paper.
+
 ## Why it fits
 
 - **Calm:** one column, one image, one accent. Motion is small and slow: a staggered hero

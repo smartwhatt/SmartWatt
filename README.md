@@ -35,11 +35,16 @@ muted moss accent. Content lives in Payload and is editable at `/admin`.
 
 3. Fill these values in `.env.local`:
 
-   - `DATABASE_URL`: Postgres connection string. For Supabase, use the session pooler URL.
+   - `DATABASE_URL`: Postgres connection string. For Supabase, use a pooler URL
+     (`…pooler.supabase.com`). The direct host (`db.<ref>.supabase.co`) needs IPv6. The
+     session pooler (port 5432) allows 15 connections, and a dev server can pass that limit
+     after a reload. The transaction pooler (port 6543) does not have that problem.
    - `PAYLOAD_SECRET`: run `openssl rand -hex 32`.
    - `PAYLOAD_PUSH=true` for local schema changes.
    - `NEXT_PUBLIC_SITE_URL=http://localhost:3000`.
    - `DEV_SEED_TOKEN`: any random string. It protects the local content sync route.
+   - `BLOB_READ_WRITE_TOKEN`: the token of the Vercel Blob store for paper files. With no
+     token, Payload stores uploads on disk in `./paper-files`.
 
 4. Start the app.
 
@@ -61,10 +66,83 @@ Payload uses the `payload` Postgres schema. It does not touch the old `public` t
 - Collection **Work**: papers, systems, research, projects.
 - Collection **Experience**: appointments, research, teaching.
 - Collection **Education**: schools and honours.
+- Collection **Papers**: one record for each paper. See [Papers](#papers).
+- Collection **Paper files**: uploads for papers (PDF, slides, notebooks, figures, audio).
 - Collection **Users**: admin login.
 
 `sourceId` on Work, Experience, and Education makes content sync idempotent. Do not edit it
 by hand.
+
+## Papers
+
+`/papers` lists every published paper. `/papers/<slug>` is the page of one paper. Each page
+has the header, the abstract, the files, and a BibTeX entry. The page also gives Google
+Scholar its `citation_*` tags and a share image.
+
+### Add a paper
+
+1. Open `/admin` and select **Papers**, then **Create new**.
+2. Fill the **Paper** tab and the **Authors** tab. Put one affiliation on each line.
+3. On **Files and links**, upload the PDF. Add slides or other files as links.
+4. On **Body**, keep **Body type** as `None` for a plain paper.
+5. Set **Status** to `Published` and save.
+
+The page shows within one minute. No deploy is necessary. A draft gives a 404 page.
+
+### Body types
+
+| Body type     | What you supply                              | Code change   |
+| ------------- | -------------------------------------------- | ------------- |
+| `None`        | Nothing. The abstract is the body.           | No            |
+| `Article`     | Rich text in the CMS.                        | No            |
+| `Notebook`    | A Jupyter notebook (`.ipynb`, nbformat 4).   | No            |
+| `Interactive` | The key of a page that lives in this repo.   | Yes, one time |
+
+A notebook renders on the server: Markdown, math (KaTeX), code (Shiki), images, tables,
+text, and tracebacks. The page runs no code from the notebook. Cell tags `remove-cell`,
+`remove-input`, and `remove-output` hide parts of a cell. The size limit is 8 MB.
+
+### Add an interactive page
+
+1. Make a folder in `components/papers/interactive/<key>/` with an `index.ts` that exports
+   an `InteractivePaper` (see `registry.ts`).
+2. Add the key to `components/papers/interactive/keys.ts`.
+3. Add one line to `components/papers/interactive/registry.ts`.
+4. In the CMS, set **Body type** to `Interactive` and type the key.
+
+A paper page loads the code of its own interactive page only.
+
+### The Audio Grounding page
+
+The key is `audio-grounding`. Its data files are in `content/papers/audio-grounding/`.
+Two scripts make them from the paper repository. Run them only when the data changes.
+
+```bash
+RANGSITRA_REPO=/path/to/rangsitra-whisper npx tsx scripts/papers/audio-grounding/build-data.ts
+```
+
+```bash
+RANGSITRA_SRC=/path/to/rangsitra-whisper/src uv run --python 3.12 scripts/papers/audio-grounding/score_clips.py score
+```
+
+```bash
+RANGSITRA_SRC=/path/to/rangsitra-whisper/src uv run --python 3.12 scripts/papers/audio-grounding/score_clips.py export
+```
+
+`score` downloads FLEURS (about 830 MB) and scores the candidates. `export` reads
+`picks.json` and writes the audio, the log-Mel images, and `clips.json`.
+
+### Seed route
+
+`POST /dev/seed-papers` creates the Audio Grounding record and copies each publication row
+of "Selected work" to a draft paper. It uses the header `x-seed-token` and works only in
+development. The JSON body can give local paths: `{"pdf": "…", "slides": "…"}`.
+
+### Home page
+
+A publication row in "Selected work" links to the paper page when the titles match, or when
+**CV source ID** on the paper equals the `sourceId` of the row. A featured paper with no row
+joins the top of the list. The CV sync does not change papers.
 
 ## Sync from cv-resume
 
@@ -123,6 +201,7 @@ keeps it.
 | `npm run lint`          | ESLint                                                    |
 | `npm run generate:types`| Regenerate `payload-types.ts` from the Payload config     |
 | `npm run cv:sync`       | Sync content from the cv-resume repository                |
+| `node scripts/preview-push.mjs` | Print the schema changes that a push would make   |
 
 ## Database changes
 
@@ -134,6 +213,11 @@ For schema changes, run the dev server with `PAYLOAD_PUSH=true` against the targ
 then deploy. For a controlled migration workflow, run the Payload CLI from a Node 24
 environment.
 
+To see a schema change before it reaches the database, run `node scripts/preview-push.mjs`.
+It prints each statement and changes nothing. With `--apply`, it runs only the statements
+that add a type, a table, a column, a constraint, or an index. It stops when a statement
+can remove data.
+
 Production must set `PAYLOAD_PUSH=false`. The tables already exist.
 
 ## Deploy to Vercel
@@ -144,13 +228,15 @@ Set these environment variables in the Vercel project:
 - `PAYLOAD_SECRET`
 - `NEXT_PUBLIC_SITE_URL=https://smartwatt.me`
 - `PAYLOAD_PUSH=false`
+- `BLOB_READ_WRITE_TOKEN` (the Blob store `smartwatt-paper-files` sets it)
 
 Pages use `revalidate = 60`, so an editor save appears within one minute. The seed route is
 disabled in production.
 
 ## Known limits
 
-- No file uploads. The portrait is `public/img/profile.png`; work items can use URL fields.
+- Only papers have file uploads. The portrait is `public/img/profile.png`; work items can
+  use URL fields.
 - The admin import map is generated by `next dev`. Custom admin components would need a
   manual `importMap.js` update until the CLI issue is resolved.
 - Preview routes are excluded from search engines.
