@@ -3,10 +3,11 @@ import type {
   CollectionAfterDeleteHook,
   CollectionConfig,
   TextFieldSingleValidation,
+  UploadFieldSingleValidation,
 } from 'payload'
 
 import { INTERACTIVE_KEYS, isInteractiveKey } from '../components/papers/interactive/keys'
-import { anyone, authenticated } from '../lib/access'
+import { authenticated, publishedOrSignedIn } from '../lib/access'
 
 function slugify(value: string) {
   return value
@@ -18,19 +19,23 @@ function slugify(value: string) {
     .slice(0, 80)
 }
 
-/** The site caches pages for 60 seconds. A save in the admin panel refreshes them at once. */
+/**
+ * The site caches pages for 60 seconds. A save in the admin panel refreshes them at once.
+ *
+ * `NEXT_RUNTIME` exists only inside the Next.js server. A plain Node script that
+ * loads this config has no cache to refresh, so it stops here. Inside Next.js,
+ * an error from `revalidatePath` is a real fault and must reach the editor.
+ */
 async function refresh(slugs: (string | null | undefined)[]) {
-  try {
-    // A lazy import keeps `next/cache` out of plain Node scripts that load this config.
-    const { revalidatePath } = await import('next/cache')
-    revalidatePath('/')
-    revalidatePath('/papers')
-    revalidatePath('/sitemap.xml')
-    for (const slug of slugs) {
-      if (slug) revalidatePath(`/papers/${slug}`)
-    }
-  } catch {
-    // A seed script runs outside a request. The 60-second cache covers that case.
+  if (!process.env.NEXT_RUNTIME) return
+
+  // A lazy import keeps `next/cache` out of plain Node scripts that load this config.
+  const { revalidatePath } = await import('next/cache')
+  revalidatePath('/')
+  revalidatePath('/papers')
+  revalidatePath('/sitemap.xml')
+  for (const slug of slugs) {
+    if (slug) revalidatePath(`/papers/${slug}`)
   }
 }
 
@@ -47,6 +52,13 @@ const afterDelete: CollectionAfterDeleteHook = async ({ doc }) => {
 const validateInteractiveKey: TextFieldSingleValidation = (value, { data }) => {
   if ((data as { bodyType?: string })?.bodyType !== 'interactive') return true
   return isInteractiveKey(value) || `Use one of these keys: ${INTERACTIVE_KEYS.join(', ')}.`
+}
+
+/** A published notebook paper with no notebook file gives a page with no body. */
+const validateNotebook: UploadFieldSingleValidation = (value, { data }) => {
+  const paper = data as { bodyType?: string; status?: string }
+  if (paper?.bodyType !== 'notebook' || paper?.status !== 'published' || value) return true
+  return 'A published notebook paper needs a notebook file.'
 }
 
 /**
@@ -66,7 +78,8 @@ export const Papers: CollectionConfig = {
     description: 'Papers on /papers. A draft does not show on the site.',
   },
   access: {
-    read: anyone,
+    // A draft stays private. The site reads with the local API, which this rule does not limit.
+    read: publishedOrSignedIn,
     create: authenticated,
     update: authenticated,
     delete: authenticated,
@@ -295,6 +308,9 @@ export const Papers: CollectionConfig = {
               name: 'notebook',
               type: 'upload',
               relationTo: 'paper-files',
+              // Only a notebook file can go here. The upload step already parsed it.
+              filterOptions: { filename: { like: '.ipynb' } },
+              validate: validateNotebook,
               admin: {
                 condition: (data) => data?.bodyType === 'notebook',
                 description: 'A Jupyter notebook (.ipynb). The site renders its text, code, and saved outputs.',

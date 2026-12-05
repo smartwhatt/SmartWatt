@@ -2,7 +2,9 @@ import { cache } from 'react'
 import { getPayload } from 'payload'
 
 import config from '@payload-config'
+import { normaliseTitle } from '@/lib/papers/title'
 import type { WorkItem } from '@/lib/site-data'
+import type { Paper as PaperDoc, PaperFile as PaperFileDoc } from '@/payload-types'
 
 export type PaperBodyType = 'none' | 'interactive' | 'notebook' | 'article'
 
@@ -57,76 +59,64 @@ export type Paper = {
   updatedAt?: string
 }
 
-type AnyDoc = Record<string, unknown>
-
-function str(value: unknown, fallback = '') {
-  return typeof value === 'string' ? value : fallback
-}
-
-function arr<T>(value: unknown): T[] {
-  return Array.isArray(value) ? (value as T[]) : []
-}
-
-function mapFile(value: unknown): PaperFile | undefined {
-  if (!value || typeof value !== 'object') return undefined
-  const doc = value as AnyDoc
-  const url = str(doc.url)
-  if (!url) return undefined
+/** An upload field holds the file record at depth 1, and only its id at depth 0. */
+function mapFile(value: number | PaperFileDoc | null | undefined): PaperFile | undefined {
+  if (!value || typeof value !== 'object' || !value.url) return undefined
   return {
-    url,
-    filename: str(doc.filename),
-    filesize: typeof doc.filesize === 'number' ? doc.filesize : 0,
-    mimeType: str(doc.mimeType),
+    url: value.url,
+    filename: value.filename ?? '',
+    filesize: value.filesize ?? 0,
+    mimeType: value.mimeType ?? '',
   }
 }
 
-function mapPaper(doc: AnyDoc): Paper {
-  const bodyType = str(doc.bodyType, 'none') as PaperBodyType
+function lines(value: string | null | undefined, separator: string) {
+  return (value ?? '')
+    .split(separator)
+    .map((line) => line.trim())
+    .filter(Boolean)
+}
+
+function mapPaper(doc: PaperDoc): Paper {
   return {
     id: String(doc.id),
-    slug: str(doc.slug),
-    title: str(doc.title),
-    displayTitle: str(doc.displayTitle),
-    year: str(doc.year),
-    venue: str(doc.venue),
-    venueFull: str(doc.venueFull),
-    publishedAt: str(doc.publishedAt) || undefined,
-    summary: str(doc.summary),
-    abstract: str(doc.abstract),
-    keywords: str(doc.keywords)
-      .split(',')
-      .map((keyword) => keyword.trim())
-      .filter(Boolean),
-    authors: arr<AnyDoc>(doc.authors).map((author) => ({
-      name: str(author.name),
-      url: str(author.url),
-      affiliations: str(author.affiliations)
-        .split('\n')
-        .map((line) => line.trim())
-        .filter(Boolean),
+    slug: doc.slug,
+    title: doc.title,
+    displayTitle: doc.displayTitle ?? '',
+    year: doc.year,
+    venue: doc.venue ?? '',
+    venueFull: doc.venueFull ?? '',
+    publishedAt: doc.publishedAt || undefined,
+    summary: doc.summary ?? '',
+    abstract: doc.abstract ?? '',
+    keywords: lines(doc.keywords, ','),
+    authors: (doc.authors ?? []).map((author) => ({
+      name: author.name,
+      url: author.url ?? '',
+      affiliations: lines(author.affiliations, '\n'),
       isMe: Boolean(author.isMe),
       corresponding: Boolean(author.corresponding),
     })),
     pdf: mapFile(doc.pdf),
-    copyrightNotice: str(doc.copyrightNotice),
-    doi: str(doc.doi),
-    externalUrl: str(doc.externalUrl),
-    links: arr<AnyDoc>(doc.links)
+    copyrightNotice: doc.copyrightNotice ?? '',
+    doi: doc.doi ?? '',
+    externalUrl: doc.externalUrl ?? '',
+    links: (doc.links ?? [])
       .map((link) => {
         const file = mapFile(link.file)
-        return { label: str(link.label), url: str(link.url) || file?.url || '', file }
+        return { label: link.label, url: link.url || file?.url || '', file }
       })
       .filter((link) => link.label && link.url),
-    bibtex: str(doc.bibtex),
-    acknowledgment: str(doc.acknowledgment),
-    bodyType,
-    interactiveKey: str(doc.interactiveKey),
+    bibtex: doc.bibtex ?? '',
+    acknowledgment: doc.acknowledgment ?? '',
+    bodyType: doc.bodyType,
+    interactiveKey: doc.interactiveKey ?? '',
     notebook: mapFile(doc.notebook),
     body: doc.body ?? null,
     featured: Boolean(doc.featured),
-    order: typeof doc.order === 'number' ? doc.order : 0,
-    cvSourceId: str(doc.cvSourceId),
-    updatedAt: str(doc.updatedAt) || undefined,
+    order: doc.order ?? 0,
+    cvSourceId: doc.cvSourceId ?? '',
+    updatedAt: doc.updatedAt || undefined,
   }
 }
 
@@ -142,28 +132,43 @@ function byYearThenOrder(a: Paper, b: Paper) {
 /**
  * Every published paper, newest first. A draft never leaves the CMS.
  *
- * The home page calls this too. A database error must not break that page, so
- * this function reports the error and returns an empty list.
+ * A database error is not an empty list. This function lets the error pass,
+ * so a paper route fails and Next.js keeps the last good page. A caller that
+ * can work with no papers, such as the home page, uses `getPapersOrNone`.
  */
 export const getPapers = cache(async (): Promise<Paper[]> => {
-  try {
-    const payload = await getPayload({ config })
-    const result = await payload.find({
-      collection: 'papers',
-      where: { status: { equals: 'published' } },
-      limit: 200,
-      depth: 1,
-    })
-    return (result.docs as unknown as AnyDoc[]).map(mapPaper).sort(byYearThenOrder)
-  } catch (error) {
-    console.error('Could not read papers from the CMS.', error)
-    return []
-  }
+  const payload = await getPayload({ config })
+  const result = await payload.find({
+    collection: 'papers',
+    where: { status: { equals: 'published' } },
+    // No page limit: a paper past a fixed count must not vanish from the list.
+    pagination: false,
+    depth: 1,
+  })
+  return result.docs.map(mapPaper).sort(byYearThenOrder)
 })
 
+/** The papers for a page that must still render when the papers table has a fault. */
+export async function getPapersOrNone(): Promise<Paper[]> {
+  try {
+    return await getPapers()
+  } catch (error) {
+    console.error('Could not read papers from the CMS. The page renders with no paper links.', error)
+    return []
+  }
+}
+
+/** One published paper by its slug. `null` means that no such paper exists. */
 export const getPaper = cache(async (slug: string): Promise<Paper | null> => {
-  const papers = await getPapers()
-  return papers.find((paper) => paper.slug === slug) ?? null
+  const payload = await getPayload({ config })
+  const result = await payload.find({
+    collection: 'papers',
+    where: { and: [{ slug: { equals: slug } }, { status: { equals: 'published' } }] },
+    limit: 1,
+    depth: 1,
+  })
+  const doc = result.docs[0]
+  return doc ? mapPaper(doc) : null
 })
 
 /** The small label that a list row shows for a paper. */
@@ -180,14 +185,6 @@ export function authorLine(paper: Paper, max = 4) {
   return `${names.slice(0, max).join(', ')}, and ${names.length - max} more`
 }
 
-function normalise(title: string) {
-  return title
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim()
-}
-
 /**
  * Join the papers with the "Selected work" rows of the home page.
  *
@@ -202,7 +199,7 @@ export function mergePapersIntoWork(work: WorkItem[], papers: Paper[]): WorkItem
     if (item.kind !== 'publication') return item
     const match = papers.find(
       (paper) =>
-        (paper.cvSourceId && paper.cvSourceId === item.sourceId) || normalise(paper.title) === normalise(item.title),
+        (paper.cvSourceId && paper.cvSourceId === item.sourceId) || normaliseTitle(paper.title) === normaliseTitle(item.title),
     )
     if (!match) return item
     used.add(match.id)
