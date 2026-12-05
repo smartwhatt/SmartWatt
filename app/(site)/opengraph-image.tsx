@@ -2,20 +2,10 @@ import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
+import { loadTtfFont } from "@/lib/og";
+
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
-
-async function loadTtfFont(family: string, weight: number): Promise<ArrayBuffer> {
-  // The legacy CSS endpoint returns TTF URLs, which is the format satori needs.
-  const css = await fetch(
-    `https://fonts.googleapis.com/css?family=${encodeURIComponent(family)}:${weight}&subset=latin`,
-    { headers: { "User-Agent": "Mozilla/4.0" } },
-  ).then((r) => r.text());
-
-  const url = css.match(/src:\s*url\(([^)]+\.ttf)\)/)?.[1];
-  if (!url) throw new Error(`Could not extract TTF URL for ${family} ${weight}`);
-  return fetch(url).then((r) => r.arrayBuffer());
-}
 
 export default async function OgImage() {
   const [profileData, serif, sans] = await Promise.all([

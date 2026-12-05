@@ -8,6 +8,7 @@ export type ExperienceCategory = 'work' | 'research' | 'teaching'
 
 export type WorkItem = {
   id: string
+  sourceId: string
   title: string
   kind: WorkKind
   venue: string
@@ -87,6 +88,7 @@ function arr<T>(value: unknown): T[] {
 function mapWork(doc: AnyDoc): WorkItem {
   return {
     id: String(doc.id),
+    sourceId: str(doc.sourceId),
     title: str(doc.title),
     kind: (doc.kind as WorkKind) ?? 'project',
     venue: str(doc.venue),

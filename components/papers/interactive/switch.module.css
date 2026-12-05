@@ -1,0 +1,104 @@
+/* Text choices. The active choice is ink on a moss rule. No box, no fill. */
+
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 18px;
+  font-family: var(--font-instrument), system-ui, sans-serif;
+}
+
+.label {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+
+.option {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  margin: 0;
+  padding: 4px 0 3px;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  letter-spacing: 0.01em;
+  text-align: left;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    color 160ms ease,
+    border-color 160ms ease,
+    transform 160ms var(--ease-out);
+}
+
+.option[aria-checked='true'] {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+}
+
+.option:active {
+  transform: scale(0.97);
+}
+
+.option:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.mark {
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+  transition: color 160ms ease;
+}
+
+.option[aria-checked='true'] .mark {
+  color: var(--accent);
+}
+
+.stacked {
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stacked .options {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .option:hover {
+    color: var(--ink);
+  }
+}
+
+@media (max-width: 720px) {
+  /* A larger target for a finger. */
+  .option {
+    padding: 8px 0 7px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .option,
+  .mark {
+    transition: none;
+  }
+
+  .option:active {
+    transform: none;
+  }
+}

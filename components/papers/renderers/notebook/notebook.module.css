@@ -1,0 +1,164 @@
+/* A notebook on paper: text cells read as prose, code cells sit on a hairline. */
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-bottom: 26px;
+}
+
+.head h2 {
+  margin: 0;
+}
+
+.meta {
+  margin: -14px 0 30px;
+  font-family: var(--font-instrument), system-ui, sans-serif;
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+
+.cells {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  /* The code palette. Ink for structure, moss for the words that carry meaning. */
+  --code-foreground: var(--ink);
+  --code-background: transparent;
+  --code-token-constant: var(--ink);
+  --code-token-string: var(--accent);
+  --code-token-comment: var(--soft);
+  --code-token-keyword: var(--accent);
+  --code-token-parameter: var(--ink);
+  --code-token-function: var(--ink);
+  --code-token-string-expression: var(--accent);
+  --code-token-punctuation: var(--muted);
+  --code-token-link: var(--accent);
+}
+
+.text {
+  padding-left: 56px;
+}
+
+.cell {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  column-gap: 12px;
+}
+
+.count {
+  padding-top: 15px;
+  font-family: var(--font-source-code), ui-monospace, Menlo, monospace;
+  font-size: 10.5px;
+  text-align: right;
+  color: var(--soft);
+  user-select: none;
+}
+
+.cellBody {
+  min-width: 0;
+}
+
+.code :global(pre),
+.stream {
+  margin: 0;
+  padding: 12px 0 12px 18px;
+  border-left: 1px solid var(--rule);
+  overflow-x: auto;
+  font-family: var(--font-source-code), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  line-height: 1.7;
+  tab-size: 4;
+  background: transparent !important;
+}
+
+.code :global(code),
+.stream code {
+  font-family: inherit;
+}
+
+/* Keywords in italic serve the same role as the italic moss phrase in a title. */
+.code :global(span[style*='token-comment']) {
+  font-style: italic;
+}
+
+.outputs {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.stream {
+  border-left-color: var(--rule-soft);
+  color: var(--muted);
+  white-space: pre;
+}
+
+.error {
+  border-left-color: var(--accent);
+  color: var(--ink);
+}
+
+/*
+ * Multiply makes the white ground of a plot take the colour of the paper.
+ * The frame gives the blend a paper ground of its own. Without it, a parent
+ * with a transform leaves the plot white.
+ */
+.frame {
+  display: block;
+  align-self: flex-start;
+  max-width: 100%;
+  background: var(--paper);
+  isolation: isolate;
+}
+
+.image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  mix-blend-mode: multiply;
+}
+
+.html {
+  max-width: none;
+  overflow-x: auto;
+}
+
+.math {
+  overflow-x: auto;
+  padding: 4px 0;
+}
+
+.note {
+  margin: 0;
+  max-width: 64ch;
+  font-family: var(--font-instrument), system-ui, sans-serif;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+@media (max-width: 720px) {
+  .text {
+    padding-left: 0;
+  }
+
+  .cell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .count {
+    padding: 0 0 4px;
+    text-align: left;
+  }
+
+  .code :global(pre),
+  .stream {
+    padding-left: 12px;
+    font-size: 12px;
+  }
+}

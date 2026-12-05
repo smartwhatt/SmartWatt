@@ -1,3 +1,5 @@
+import Link from 'next/link'
+
 import { parseHeadline } from '@/lib/headline'
 import type { ExperienceItem, SiteData, WorkItem } from '@/lib/site-data'
 import { NOW } from '@/lib/site-data'
@@ -25,6 +27,15 @@ function WorkRow({ item }: { item: WorkItem }) {
       <span className={s.workKind}>{KIND[item.kind]}</span>
     </>
   )
+
+  // A paper page on this site opens in the same tab.
+  if (item.link.startsWith('/')) {
+    return (
+      <Link className={s.workRow} href={item.link}>
+        {body}
+      </Link>
+    )
+  }
 
   return item.link ? (
     <a className={s.workRow} href={item.link} target="_blank" rel="noreferrer">
@@ -108,6 +119,7 @@ export default function Quiet({ data }: { data: SiteData }) {
           </a>
           <nav className={s.nav} aria-label="Sections">
             <a href="#work">Work</a>
+            <Link href="/papers">Papers</Link>
             <a href="#experience">Experience</a>
             <a href="#teaching">Teaching</a>
             <a href="#about">About</a>
@@ -178,6 +190,11 @@ export default function Quiet({ data }: { data: SiteData }) {
             {work.map((item) => (
               <WorkRow key={item.id} item={item} />
             ))}
+          </div>
+          <div className={s.links}>
+            <Link href="/papers">
+              All papers <span className={s.arrowRight} aria-hidden>→</span>
+            </Link>
           </div>
         </section>
 
