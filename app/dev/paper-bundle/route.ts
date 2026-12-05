@@ -41,10 +41,14 @@ class BadBundle extends Error {}
  * optional JSON of the project. A record with an error changes nothing.
  */
 async function parse(request: Request): Promise<Body> {
-  // Refuse an oversized body before the multipart parser buffers it. The file
-  // size is checked again after the parse, because a caller can omit the header.
-  const declared = Number(request.headers.get('content-length'))
-  if (Number.isFinite(declared) && declared > BUNDLE_LIMITS.zipBytes + 1024 * 1024) {
+  // A request without a length can stream any number of bytes into the
+  // multipart parser, so refuse it before the parser runs. The file size is
+  // checked again after the parse, because the header can lie.
+  const declared = request.headers.get('content-length')
+  if (declared === null || !/^\d+$/.test(declared)) {
+    throw new BadRequest('The upload must send a Content-Length header.')
+  }
+  if (Number(declared) > BUNDLE_LIMITS.zipBytes + 1024 * 1024) {
     throw new BadRequest(`The upload is larger than ${BUNDLE_LIMITS.zipBytes / 1024 / 1024} MB.`)
   }
 
@@ -159,16 +163,26 @@ export async function POST(request: Request) {
 
   const payload = await getPayload({ config })
   const found = await payload.find({ collection: 'papers', where: { slug: { equals: body.slug } }, limit: 1, depth: 0 })
-  const existing = found.docs[0]
+  let existing = found.docs[0]
 
-  // A record that a hook will refuse must fail before the zip goes to the store.
-  let draft: Partial<Omit<Paper, 'id' | 'createdAt' | 'updatedAt'>> | undefined
+  // A record that Payload refuses must fail before the zip goes to the store.
+  // Create the draft now, without a bundle, and remove it if the upload fails.
+  let madeId: null | number = null
   if (!existing) {
     try {
-      draft = paperData(body.record, body.slug)
+      const made = (await payload.create({
+        collection: 'papers',
+        data: paperData(body.record, body.slug) as RequiredDataFromCollectionSlug<'papers'>,
+      })) as Paper
+      existing = made
+      madeId = made.id as number
     } catch (error) {
       if (error instanceof BadRequest) return Response.json({ error: error.message }, { status: 400 })
-      throw error
+      if (error instanceof APIError && typeof error.status === 'number' && error.status < 500) {
+        return Response.json({ error: error.message }, { status: 400 })
+      }
+      console.error('The draft paper record could not be made.', error)
+      return Response.json({ error: 'The draft paper record could not be made. The server log has the details.' }, { status: 500 })
     }
   }
 
@@ -176,6 +190,15 @@ export async function POST(request: Request) {
   try {
     bundle = await uploadBundle(payload, body.bundle, request.headers.get('x-bundle-note') ?? undefined)
   } catch (error) {
+    if (madeId !== null) {
+      // The draft exists only for this request, so remove it with the records
+      // that its bundle would have had.
+      try {
+        await payload.delete({ collection: 'papers', id: madeId, depth: 0 })
+      } catch (cleanup) {
+        console.error('The empty draft could not be removed.', cleanup)
+      }
+    }
     if (error instanceof BadBundle) return Response.json({ error: error.message }, { status: 400 })
     // A Blob write or a database fault is not the fault of the bundle.
     console.error('The paper bundle could not be stored.', error)
@@ -183,22 +206,13 @@ export async function POST(request: Request) {
   }
 
   let paper: Paper
-  let created: boolean
+  const created = madeId !== null
   try {
-    if (existing) {
-      paper = (await payload.update({
-        collection: 'papers',
-        id: existing.id,
-        data: { bodyType: 'interactive', bundle: bundle.doc.id },
-      })) as Paper
-      created = false
-    } else {
-      paper = (await payload.create({
-        collection: 'papers',
-        data: { ...draft, bundle: bundle.doc.id } as RequiredDataFromCollectionSlug<'papers'>,
-      })) as Paper
-      created = true
-    }
+    paper = (await payload.update({
+      collection: 'papers',
+      id: existing.id,
+      data: { bodyType: 'interactive', bundle: bundle.doc.id },
+    })) as Paper
   } catch (error) {
     if (error instanceof APIError && typeof error.status === 'number' && error.status < 500) {
       return Response.json({ error: error.message }, { status: 400 })

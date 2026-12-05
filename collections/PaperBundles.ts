@@ -1,7 +1,8 @@
 import { APIError, type CollectionConfig } from 'payload'
 
+import { BUNDLE_LIMITS } from '../paper-kit/contract'
 import { openBundle } from '../paper-kit/verify'
-import { authenticated } from '../lib/access'
+import { authenticated, bundleAuthor } from '../lib/access'
 import { removeBundleFiles, storeBundle } from '../lib/papers/bundle-store'
 import { uploadBytes } from '../lib/papers/upload-bytes'
 
@@ -33,9 +34,11 @@ export const PaperBundles: CollectionConfig = {
     // bundle must not be in a public list either. The paper page reads the
     // bundle on the server, where access control does not apply.
     read: authenticated,
-    create: authenticated,
-    update: authenticated,
-    delete: authenticated,
+    // A bundle runs code in this site, so only a deploy-trusted account writes
+    // one. See `bundleAuthor`.
+    create: bundleAuthor,
+    update: bundleAuthor,
+    delete: bundleAuthor,
   },
   upload: {
     mimeTypes: ['application/zip', 'application/x-zip-compressed'],
@@ -53,8 +56,9 @@ export const PaperBundles: CollectionConfig = {
         }
 
         // A browser upload streams the zip to a temp file; a local API call
-        // puts the bytes in `file.data`. Read either one.
-        const bytes = await uploadBytes(file)
+        // puts the bytes in `file.data`. Read either one, with the zip limit,
+        // so a large file cannot fill the memory before its size is known.
+        const bytes = await uploadBytes(file, BUNDLE_LIMITS.zipBytes)
         if (!bytes) throw new APIError('The upload has no file data. Try again.', 400)
 
         let bundle

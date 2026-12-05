@@ -163,8 +163,14 @@ The checks below reduce the risk. They do not remove it.
   fonts, images, and media only from this site, the Blob store, and, for
   images, any HTTPS host.
 - Only an editor can list the bundles. A bundle URL from the Blob store is
-  unlisted but public; the folder name holds the hash of the zip, so nobody can
-  guess it without the zip.
+  **unlisted, not confidential**. The ZIP and every unpacked file are public
+  objects: anyone who has the URL can read them, including a draft's files, and
+  they stay public after a paper returns to draft. The folder name holds the
+  hash of the zip, so nobody can guess the URL without the zip. Do not put
+  confidential material in a bundle.
+- Only an account in `BUNDLE_EDITOR_EMAILS` (or the first account, when the
+  variable is empty) can upload, change, or delete a bundle. The list lives in
+  the environment, not in the CMS, so a content editor cannot grant it.
 
 A full separation needs a second origin: serve `/papers` on its own domain, so
 the admin cookie of this site does not reach it. That is a deployment change

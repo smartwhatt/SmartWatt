@@ -1,4 +1,11 @@
-import { readFile } from 'node:fs/promises'
+import { open, readFile, stat } from 'node:fs/promises'
+
+import { APIError } from 'payload'
+
+/** The message for a file above the limit of its collection. */
+function tooLarge(maxBytes: number) {
+  return `The file is larger than ${Math.round(maxBytes / 1024 / 1024)} MB.`
+}
 
 /**
  * The bytes of an upload.
@@ -6,10 +13,42 @@ import { readFile } from 'node:fs/promises'
  * With the Blob store and a browser upload, Payload streams the file to a temp
  * file and leaves `file.data` empty. The local API (`payload.create` with a
  * `file` object) puts the bytes in `data`. Read the temp file when it is there.
+ *
+ * A `maxBytes` limit is checked on the file size before the read, so a large
+ * file cannot fill the memory first.
  */
-export async function uploadBytes(file: { data?: Uint8Array | null; tempFilePath?: string } | null | undefined) {
-  if (file?.data && file.data.byteLength > 0) return file.data
-  if (file?.tempFilePath) return readFile(file.tempFilePath)
+export async function uploadBytes(
+  file: { data?: Uint8Array | null; tempFilePath?: string } | null | undefined,
+  maxBytes?: number,
+) {
+  if (file?.data && file.data.byteLength > 0) {
+    if (maxBytes && file.data.byteLength > maxBytes) throw new APIError(tooLarge(maxBytes), 400)
+    return file.data
+  }
+  if (file?.tempFilePath) {
+    const info = await stat(file.tempFilePath)
+    if (maxBytes && info.size > maxBytes) throw new APIError(tooLarge(maxBytes), 400)
+    return readFile(file.tempFilePath)
+  }
+  return null
+}
+
+/**
+ * The first bytes of an upload, at most `cap`. Use it for a file type that
+ * needs only its signature, so a large file is not read in full.
+ */
+export async function uploadHead(file: { data?: Uint8Array | null; tempFilePath?: string } | null | undefined, cap: number) {
+  if (file?.data && file.data.byteLength > 0) return file.data.subarray(0, cap)
+  if (file?.tempFilePath) {
+    const handle = await open(file.tempFilePath, 'r')
+    try {
+      const buffer = Buffer.alloc(cap)
+      const { bytesRead } = await handle.read(buffer, 0, cap, 0)
+      return buffer.subarray(0, bytesRead)
+    } finally {
+      await handle.close()
+    }
+  }
   return null
 }
 

@@ -80,7 +80,9 @@ Work from the repository root. Each step must pass before the next one.
 
 A bundle runs its own JavaScript in the site's origin, next to `/admin`. Upload
 only a bundle that you built or read. Never publish a bundle from an untrusted
-source.
+source. Only an account in `BUNDLE_EDITOR_EMAILS` (or the first account, when
+the variable is empty) can write a bundle; the files of a bundle are public and
+unlisted, so a draft bundle is not confidential.
 
 ## Traps
 

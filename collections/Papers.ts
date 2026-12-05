@@ -1,9 +1,4 @@
-import type {
-  CollectionAfterChangeHook,
-  CollectionAfterDeleteHook,
-  CollectionConfig,
-  UploadFieldSingleValidation,
-} from 'payload'
+import { NotFound, type CollectionAfterChangeHook, type CollectionAfterDeleteHook, type CollectionConfig, type UploadFieldSingleValidation } from 'payload'
 
 import { authenticated, publishedOrSignedIn } from '../lib/access'
 import { slugify } from '../lib/papers/slug'
@@ -67,8 +62,10 @@ const validateNotebook: UploadFieldSingleValidation = async (value, { data, even
   try {
     const file = await req.payload.findByID({ collection: 'paper-files', id, depth: 0, overrideAccess: true })
     if (!file?.filename?.toLowerCase().endsWith('.ipynb')) return 'The notebook must be one of the Paper files with a .ipynb name.'
-  } catch {
-    return 'The notebook file is missing. Choose another one.'
+  } catch (error) {
+    // A database fault is not a missing file.
+    if (error instanceof NotFound) return 'The notebook file is missing. Choose another one.'
+    throw error
   }
   return true
 }

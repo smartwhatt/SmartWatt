@@ -44,7 +44,11 @@ muted moss accent. Content lives in Payload and is editable at `/admin`.
    - `NEXT_PUBLIC_SITE_URL=http://localhost:3000`.
    - `DEV_SEED_TOKEN`: any random string. It protects the local content sync route.
    - `BLOB_READ_WRITE_TOKEN`: the token of the Vercel Blob store for paper files. With no
-     token, Payload stores uploads on disk in `./paper-files`.
+     token, Payload stores uploads on disk in `./paper-files`. A paper bundle always needs
+     the token.
+   - `BUNDLE_EDITOR_EMAILS`: optional. The accounts that may upload a paper bundle, separated
+     by commas. A bundle runs its own JavaScript beside `/admin`, so this is a deploy-level
+     permission. With no value, the first account of the database can upload.
 
 4. Start the app.
 
