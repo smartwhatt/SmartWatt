@@ -169,6 +169,21 @@ The route returns 404 in production.
 The homepage is `components/designs/quiet/Quiet.tsx`. Indexing is enabled. The admin and
 `/dev/seed` routes stay excluded in `public/robots.txt`.
 
+### 404 and error pages
+
+One component, `components/site/StatusPage.tsx`, draws both pages. It reads no CMS data, so it
+also works when the database does not answer.
+
+| File | When it shows |
+|---|---|
+| `app/(site)/not-found.tsx` | A page calls `notFound()`, for example a paper slug that does not exist. |
+| `app/global-not-found.tsx` | No route matches the address. This file needs `experimental.globalNotFound` in `next.config.mjs`, because the app has two root layouts. |
+| `app/(site)/error.tsx` | A page throws an error on the server or in the browser. |
+| `app/global-error.tsx` | The root layout throws an error. |
+
+To see the error page in development, add a page that throws an error. Delete that page
+before you commit.
+
 ## Motion
 
 The page stays calm. The movement is small and respects `prefers-reduced-motion`:
