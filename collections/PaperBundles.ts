@@ -62,6 +62,18 @@ export const PaperBundles: CollectionConfig = {
         return data
       },
     ],
+    beforeDelete: [
+      async ({ id, req }) => {
+        // A paper that points at this bundle would show a page with no body.
+        const used = await req.payload.count({ collection: 'papers', where: { bundle: { equals: id } }, req })
+        if (used.totalDocs) {
+          throw new APIError(
+            `This bundle is on ${used.totalDocs} paper record${used.totalDocs === 1 ? '' : 's'}. Select another bundle on ${used.totalDocs === 1 ? 'that paper' : 'those papers'} first.`,
+            400,
+          )
+        }
+      },
+    ],
     afterDelete: [
       async ({ doc, req }) => {
         if (!doc?.name || !doc?.sha256) return

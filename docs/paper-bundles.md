@@ -171,7 +171,8 @@ from this site and its Blob store.
 - **Paper bundles** (`paper-bundles`): the zip, plus the values that the upload
   hook writes (`name`, `sha256`, `base`, `manifest`, `fileCount`) and an
   optional note. Delete a record to remove its folder from the Blob store, when
-  no other record has the same zip.
+  no other record has the same zip. A bundle that a paper uses cannot be
+  deleted: select another bundle on that paper first.
 - **Papers**: on the **Body** tab, set **Body type** to `Interactive` and select
   a bundle. A published interactive paper needs a bundle. The old
   `interactiveKey` column stays for now and is hidden in the admin panel.
