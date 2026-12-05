@@ -1,0 +1,313 @@
+import type {
+  CollectionAfterChangeHook,
+  CollectionAfterDeleteHook,
+  CollectionConfig,
+  TextFieldSingleValidation,
+} from 'payload'
+
+import { INTERACTIVE_KEYS, isInteractiveKey } from '../components/papers/interactive/keys'
+import { anyone, authenticated } from '../lib/access'
+
+function slugify(value: string) {
+  return value
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80)
+}
+
+/** The site caches pages for 60 seconds. A save in the admin panel refreshes them at once. */
+async function refresh(slugs: (string | null | undefined)[]) {
+  try {
+    // A lazy import keeps `next/cache` out of plain Node scripts that load this config.
+    const { revalidatePath } = await import('next/cache')
+    revalidatePath('/')
+    revalidatePath('/papers')
+    revalidatePath('/sitemap.xml')
+    for (const slug of slugs) {
+      if (slug) revalidatePath(`/papers/${slug}`)
+    }
+  } catch {
+    // A seed script runs outside a request. The 60-second cache covers that case.
+  }
+}
+
+const afterChange: CollectionAfterChangeHook = async ({ doc, previousDoc }) => {
+  await refresh([doc?.slug, previousDoc?.slug])
+  return doc
+}
+
+const afterDelete: CollectionAfterDeleteHook = async ({ doc }) => {
+  await refresh([doc?.slug])
+  return doc
+}
+
+const validateInteractiveKey: TextFieldSingleValidation = (value, { data }) => {
+  if ((data as { bodyType?: string })?.bodyType !== 'interactive') return true
+  return isInteractiveKey(value) || `Use one of these keys: ${INTERACTIVE_KEYS.join(', ')}.`
+}
+
+/**
+ * One row per paper. A paper needs only the fields in "Paper" and "Authors".
+ * The "Body" tab adds an optional richer page: an interactive essay that lives
+ * in code, an uploaded notebook, or an article written here.
+ *
+ * The CV sync does not touch this collection.
+ */
+export const Papers: CollectionConfig = {
+  slug: 'papers',
+  labels: { singular: 'Paper', plural: 'Papers' },
+  admin: {
+    useAsTitle: 'title',
+    group: 'Portfolio',
+    defaultColumns: ['title', 'venue', 'year', 'bodyType', 'status'],
+    description: 'Papers on /papers. A draft does not show on the site.',
+  },
+  access: {
+    read: anyone,
+    create: authenticated,
+    update: authenticated,
+    delete: authenticated,
+  },
+  defaultSort: '-year',
+  hooks: {
+    afterChange: [afterChange],
+    afterDelete: [afterDelete],
+  },
+  fields: [
+    {
+      name: 'status',
+      type: 'select',
+      required: true,
+      defaultValue: 'draft',
+      options: [
+        { label: 'Draft', value: 'draft' },
+        { label: 'Published', value: 'published' },
+      ],
+      admin: { position: 'sidebar' },
+    },
+    {
+      name: 'slug',
+      type: 'text',
+      required: true,
+      unique: true,
+      index: true,
+      admin: {
+        position: 'sidebar',
+        description: 'The address: /papers/<slug>. Leave empty to make it from the title.',
+      },
+      hooks: {
+        beforeValidate: [
+          ({ value, data }) => {
+            const source = typeof value === 'string' && value.trim() ? value : String(data?.title ?? '')
+            return slugify(source)
+          },
+        ],
+      },
+    },
+    {
+      name: 'featured',
+      type: 'checkbox',
+      defaultValue: false,
+      admin: { position: 'sidebar', description: 'Show this paper in "Selected work" on the home page.' },
+    },
+    {
+      name: 'order',
+      type: 'number',
+      defaultValue: 0,
+      admin: { position: 'sidebar', description: 'Lower numbers come first inside one year.' },
+    },
+    {
+      name: 'cvSourceId',
+      type: 'text',
+      admin: {
+        position: 'sidebar',
+        description: 'Optional. The sourceId of the matching "Work" row from the CV sync.',
+      },
+    },
+    {
+      type: 'tabs',
+      tabs: [
+        {
+          label: 'Paper',
+          fields: [
+            { name: 'title', type: 'text', required: true },
+            {
+              name: 'displayTitle',
+              type: 'textarea',
+              admin: {
+                description:
+                  'Optional. The title as the page sets it. Put [square brackets] around one phrase for emphasis. Use a new line for a line break.',
+              },
+            },
+            {
+              type: 'row',
+              fields: [
+                { name: 'year', type: 'text', required: true, admin: { width: '25%' } },
+                {
+                  name: 'venue',
+                  type: 'text',
+                  admin: { width: '35%', description: 'Short form, for example "iSAI-NLP 2026".' },
+                },
+                {
+                  name: 'publishedAt',
+                  type: 'date',
+                  admin: { width: '40%', date: { pickerAppearance: 'dayOnly' } },
+                },
+              ],
+            },
+            {
+              name: 'venueFull',
+              type: 'text',
+              admin: { description: 'The full name of the conference or journal.' },
+            },
+            {
+              name: 'summary',
+              type: 'textarea',
+              admin: { description: 'One or two sentences. The list and the top of the page show this text.' },
+            },
+            { name: 'abstract', type: 'textarea' },
+            {
+              name: 'keywords',
+              type: 'text',
+              admin: { description: 'Optional. Separate keywords with commas.' },
+            },
+          ],
+        },
+        {
+          label: 'Authors',
+          fields: [
+            {
+              name: 'authors',
+              type: 'array',
+              labels: { singular: 'Author', plural: 'Authors' },
+              admin: { initCollapsed: true },
+              fields: [
+                {
+                  type: 'row',
+                  fields: [
+                    { name: 'name', type: 'text', required: true, admin: { width: '50%' } },
+                    {
+                      name: 'url',
+                      type: 'text',
+                      admin: { width: '50%', description: 'Optional. For example an ORCID link.' },
+                    },
+                  ],
+                },
+                {
+                  name: 'affiliations',
+                  type: 'textarea',
+                  admin: { description: 'One affiliation on each line.' },
+                },
+                {
+                  type: 'row',
+                  fields: [
+                    { name: 'isMe', type: 'checkbox', defaultValue: false, label: 'This is me' },
+                    { name: 'corresponding', type: 'checkbox', defaultValue: false, label: 'Corresponding author' },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          label: 'Files and links',
+          fields: [
+            {
+              name: 'pdf',
+              type: 'upload',
+              relationTo: 'paper-files',
+              admin: { description: 'The paper as a PDF.' },
+            },
+            {
+              name: 'copyrightNotice',
+              type: 'textarea',
+              admin: { description: 'Optional. The publisher notice that goes with the PDF.' },
+            },
+            {
+              type: 'row',
+              fields: [
+                { name: 'doi', type: 'text', admin: { width: '40%', description: 'For example 10.1109/…' } },
+                {
+                  name: 'externalUrl',
+                  type: 'text',
+                  admin: { width: '60%', description: 'The publisher page for this paper.' },
+                },
+              ],
+            },
+            {
+              name: 'links',
+              type: 'array',
+              labels: { singular: 'Link', plural: 'Links' },
+              admin: { description: 'Slides, code, data, a poster. Give a URL or upload a file.' },
+              fields: [
+                {
+                  type: 'row',
+                  fields: [
+                    { name: 'label', type: 'text', required: true, admin: { width: '30%' } },
+                    { name: 'url', type: 'text', admin: { width: '70%' } },
+                  ],
+                },
+                { name: 'file', type: 'upload', relationTo: 'paper-files' },
+              ],
+            },
+            {
+              name: 'bibtex',
+              type: 'code',
+              admin: {
+                language: 'plaintext',
+                description: 'Optional. The page makes a BibTeX entry from the fields when this is empty.',
+              },
+            },
+            {
+              name: 'acknowledgment',
+              type: 'textarea',
+            },
+          ],
+        },
+        {
+          label: 'Body',
+          fields: [
+            {
+              name: 'bodyType',
+              type: 'select',
+              required: true,
+              defaultValue: 'none',
+              options: [
+                { label: 'None: abstract, files, and citation only', value: 'none' },
+                { label: 'Interactive: a page that lives in code', value: 'interactive' },
+                { label: 'Notebook: an uploaded .ipynb file', value: 'notebook' },
+                { label: 'Article: rich text written here', value: 'article' },
+              ],
+            },
+            {
+              name: 'interactiveKey',
+              type: 'text',
+              admin: {
+                condition: (data) => data?.bodyType === 'interactive',
+                description: `The key of the page in code. Available: ${INTERACTIVE_KEYS.join(', ')}.`,
+              },
+              validate: validateInteractiveKey,
+            },
+            {
+              name: 'notebook',
+              type: 'upload',
+              relationTo: 'paper-files',
+              admin: {
+                condition: (data) => data?.bodyType === 'notebook',
+                description: 'A Jupyter notebook (.ipynb). The site renders its text, code, and saved outputs.',
+              },
+            },
+            {
+              name: 'body',
+              type: 'richText',
+              admin: { condition: (data) => data?.bodyType === 'article' },
+            },
+          ],
+        },
+      ],
+    },
+  ],
+}

@@ -71,6 +71,8 @@ export interface Config {
     work: Work;
     experience: Experience;
     education: Education;
+    papers: Paper;
+    'paper-files': PaperFile;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -82,6 +84,8 @@ export interface Config {
     work: WorkSelect<false> | WorkSelect<true>;
     experience: ExperienceSelect<false> | ExperienceSelect<true>;
     education: EducationSelect<false> | EducationSelect<true>;
+    papers: PapersSelect<false> | PapersSelect<true>;
+    'paper-files': PaperFilesSelect<false> | PaperFilesSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -229,6 +233,152 @@ export interface Education {
   createdAt: string;
 }
 /**
+ * Papers on /papers. A draft does not show on the site.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "papers".
+ */
+export interface Paper {
+  id: number;
+  status: 'draft' | 'published';
+  /**
+   * The address: /papers/<slug>. Leave empty to make it from the title.
+   */
+  slug: string;
+  /**
+   * Show this paper in "Selected work" on the home page.
+   */
+  featured?: boolean | null;
+  /**
+   * Lower numbers come first inside one year.
+   */
+  order?: number | null;
+  /**
+   * Optional. The sourceId of the matching "Work" row from the CV sync.
+   */
+  cvSourceId?: string | null;
+  title: string;
+  /**
+   * Optional. The title as the page sets it. Put [square brackets] around one phrase for emphasis. Use a new line for a line break.
+   */
+  displayTitle?: string | null;
+  year: string;
+  /**
+   * Short form, for example "iSAI-NLP 2026".
+   */
+  venue?: string | null;
+  publishedAt?: string | null;
+  /**
+   * The full name of the conference or journal.
+   */
+  venueFull?: string | null;
+  /**
+   * One or two sentences. The list and the top of the page show this text.
+   */
+  summary?: string | null;
+  abstract?: string | null;
+  /**
+   * Optional. Separate keywords with commas.
+   */
+  keywords?: string | null;
+  authors?:
+    | {
+        name: string;
+        /**
+         * Optional. For example an ORCID link.
+         */
+        url?: string | null;
+        /**
+         * One affiliation on each line.
+         */
+        affiliations?: string | null;
+        isMe?: boolean | null;
+        corresponding?: boolean | null;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * The paper as a PDF.
+   */
+  pdf?: (number | null) | PaperFile;
+  /**
+   * Optional. The publisher notice that goes with the PDF.
+   */
+  copyrightNotice?: string | null;
+  /**
+   * For example 10.1109/…
+   */
+  doi?: string | null;
+  /**
+   * The publisher page for this paper.
+   */
+  externalUrl?: string | null;
+  /**
+   * Slides, code, data, a poster. Give a URL or upload a file.
+   */
+  links?:
+    | {
+        label: string;
+        url?: string | null;
+        file?: (number | null) | PaperFile;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Optional. The page makes a BibTeX entry from the fields when this is empty.
+   */
+  bibtex?: string | null;
+  acknowledgment?: string | null;
+  bodyType: 'none' | 'interactive' | 'notebook' | 'article';
+  /**
+   * The key of the page in code. Available: audio-grounding.
+   */
+  interactiveKey?: string | null;
+  /**
+   * A Jupyter notebook (.ipynb). The site renders its text, code, and saved outputs.
+   */
+  notebook?: (number | null) | PaperFile;
+  body?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "paper-files".
+ */
+export interface PaperFile {
+  id: number;
+  /**
+   * Optional. A short name for this file, for your own reference.
+   */
+  label?: string | null;
+  prefix?: string | null;
+  _objectKey?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -267,6 +417,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'education';
         value: number | Education;
+      } | null)
+    | ({
+        relationTo: 'papers';
+        value: number | Paper;
+      } | null)
+    | ({
+        relationTo: 'paper-files';
+        value: number | PaperFile;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -397,6 +555,74 @@ export interface EducationSelect<T extends boolean = true> {
   order?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "papers_select".
+ */
+export interface PapersSelect<T extends boolean = true> {
+  status?: T;
+  slug?: T;
+  featured?: T;
+  order?: T;
+  cvSourceId?: T;
+  title?: T;
+  displayTitle?: T;
+  year?: T;
+  venue?: T;
+  publishedAt?: T;
+  venueFull?: T;
+  summary?: T;
+  abstract?: T;
+  keywords?: T;
+  authors?:
+    | T
+    | {
+        name?: T;
+        url?: T;
+        affiliations?: T;
+        isMe?: T;
+        corresponding?: T;
+        id?: T;
+      };
+  pdf?: T;
+  copyrightNotice?: T;
+  doi?: T;
+  externalUrl?: T;
+  links?:
+    | T
+    | {
+        label?: T;
+        url?: T;
+        file?: T;
+        id?: T;
+      };
+  bibtex?: T;
+  acknowledgment?: T;
+  bodyType?: T;
+  interactiveKey?: T;
+  notebook?: T;
+  body?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "paper-files_select".
+ */
+export interface PaperFilesSelect<T extends boolean = true> {
+  label?: T;
+  prefix?: T;
+  _objectKey?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

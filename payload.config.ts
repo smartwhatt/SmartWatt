@@ -1,11 +1,14 @@
 import { postgresAdapter } from '@payloadcms/db-postgres'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
+import { vercelBlobStorage } from '@payloadcms/storage-vercel-blob'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildConfig } from 'payload'
 
 import { Education } from './collections/Education'
 import { Experience } from './collections/Experience'
+import { PaperFiles } from './collections/PaperFiles'
+import { Papers } from './collections/Papers'
 import { Users } from './collections/Users'
 import { Work } from './collections/Work'
 import { Site } from './globals/Site'
@@ -23,9 +26,29 @@ export default buildConfig({
       titleSuffix: ' — SmartWatt',
     },
   },
-  collections: [Users, Work, Experience, Education],
+  collections: [Users, Work, Experience, Education, Papers, PaperFiles],
   globals: [Site],
   editor: lexicalEditor(),
+  plugins: [
+    // Paper files (PDF, slides, notebooks) live on Vercel Blob. Without a token
+    // the plugin stays off and uploads go to the local `paper-files` directory.
+    vercelBlobStorage({
+      token: process.env.BLOB_READ_WRITE_TOKEN,
+      // Keep the same columns with and without a token, so a schema push never
+      // proposes to drop them.
+      alwaysInsertFields: true,
+      // A replaced file gets a new URL. The Blob cache keeps a URL for one year.
+      addRandomSuffix: true,
+      // The browser sends the file directly to Blob. A Vercel function accepts
+      // a request body of 4.5 MB at most, and a notebook can be larger.
+      clientUploads: true,
+      collections: {
+        // The stored URL is the public Blob URL, so the site can read a notebook
+        // at build time with a plain fetch.
+        'paper-files': { disablePayloadAccessControl: true },
+      },
+    }),
+  ],
   secret: process.env.PAYLOAD_SECRET || '',
   serverURL: process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',
   telemetry: false,
