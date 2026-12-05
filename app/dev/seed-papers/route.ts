@@ -8,7 +8,7 @@ import { AUDIO_GROUNDING, AUDIO_GROUNDING_FILES } from '@/lib/papers/seed/audio-
 
 export const dynamic = 'force-dynamic'
 
-type Body = { pdf?: string; slides?: string }
+type Body = { pdf?: string; slides?: string; update?: boolean }
 
 function normalise(title: string) {
   return title
@@ -42,7 +42,8 @@ async function upload(payload: Payload, path: string | undefined, label: string,
  * a production build.
  *
  * 1. It uploads the paper PDF and the slides from the paths in the request.
- * 2. It creates the Audio Grounding record. An existing record does not change.
+ * 2. It creates the Audio Grounding record. An existing record does not change,
+ *    unless the request has `"update": true`.
  * 3. It copies each publication row of "Selected work" to a draft paper.
  *
  * You can call it again safely: it creates only what is missing.
@@ -79,7 +80,12 @@ export async function POST(request: Request) {
 
   const sameWork = work.docs.find((row) => normalise(row.title) === normalise(AUDIO_GROUNDING.title))
 
-  if (papers.docs.some((paper) => paper.slug === AUDIO_GROUNDING.slug)) {
+  const existing = papers.docs.find((paper) => paper.slug === AUDIO_GROUNDING.slug)
+  if (existing && body.update) {
+    // `update: true` writes the text of the seed file again. It keeps the files and the links.
+    await payload.update({ collection: 'papers', id: existing.id, data: AUDIO_GROUNDING })
+    report.paper = 'updated from the seed file'
+  } else if (existing) {
     report.paper = 'exists, not changed'
   } else {
     await payload.create({

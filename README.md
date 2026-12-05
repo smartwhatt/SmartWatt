@@ -137,6 +137,7 @@ RANGSITRA_SRC=/path/to/rangsitra-whisper/src uv run --python 3.12 scripts/papers
 `POST /dev/seed-papers` creates the Audio Grounding record and copies each publication row
 of "Selected work" to a draft paper. It uses the header `x-seed-token` and works only in
 development. The JSON body can give local paths: `{"pdf": "…", "slides": "…"}`.
+With `"update": true`, it writes the text of the seed file to the existing record again.
 
 ### Home page
 

@@ -22,7 +22,9 @@ export const AUDIO_GROUNDING = {
   year: '2026',
   venue: 'iSAI-NLP 2026',
   venueFull:
-    'International Joint Symposium on Artificial Intelligence and Natural Language Processing (iSAI-NLP 2026)',
+    'The 21st International Joint Symposium on Artificial Intelligence and Natural Language Processing (iSAI-NLP 2026)',
+  // The symposium ran from 19 to 21 November 2026. The record keeps the first day.
+  publishedAt: '2026-11-19T00:00:00.000Z',
   summary:
     'A low loss does not show that the audio supports the transcript. I score each clip with its own audio, with zero features, and with unrelated audio. Then 69 training runs test which score selects better data.',
   abstract:
