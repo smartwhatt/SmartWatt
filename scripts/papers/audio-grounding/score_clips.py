@@ -37,6 +37,7 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -75,28 +76,55 @@ def paper_src() -> Path:
 
 
 def paper_commit(src: Path) -> str:
-    try:
-        out = subprocess.run(
-            ["git", "-C", str(src.parent), "rev-parse", "--short", "HEAD"],
-            capture_output=True, text=True, check=True,
-        )
-        return out.stdout.strip()
-    except Exception:
-        return "unknown"
+    """The commit of the paper repository. The scores are valid only for this commit."""
+    out = subprocess.run(
+        ["git", "-C", str(src.parent), "rev-parse", "--short", "HEAD"],
+        capture_output=True, text=True,
+    )
+    commit = out.stdout.strip()
+    if out.returncode != 0 or not commit:
+        sys.exit(f"Could not read the git commit of {src.parent}. The script must record it with the scores.")
+    return commit
 
 
-def load_fleurs(lang: str):
-    """Return the pyarrow table of one FLEURS split. The file stays in the HF cache."""
-    import pyarrow.parquet as pq
+def fleurs_file(lang: str) -> Path:
+    """The parquet file of one FLEURS split. The file stays in the HF cache."""
     from huggingface_hub import hf_hub_download
 
-    path = hf_hub_download(
+    return Path(hf_hub_download(
         repo_id="google/fleurs",
         repo_type="dataset",
         revision="refs/convert/parquet",
         filename=f"{LANGS[lang]['fleurs']}/{SPLIT}/0000.parquet",
-    )
-    return pq.read_table(path)
+    ))
+
+
+def fleurs_revision(lang: str) -> str:
+    """The dataset commit of the file. A row index is valid only for this commit.
+
+    The HF cache keeps each file in `snapshots/<commit>/`.
+    """
+    parts = fleurs_file(lang).parts
+    if "snapshots" not in parts:
+        sys.exit(f"Could not read the dataset revision from the cache path of FLEURS ({lang}).")
+    return parts[parts.index("snapshots") + 1]
+
+
+def load_fleurs(lang: str):
+    """Return the pyarrow table of one FLEURS split."""
+    import pyarrow.parquet as pq
+
+    return pq.read_table(fleurs_file(lang))
+
+
+def provenance(src: Path, lang: str) -> dict[str, Any]:
+    """The inputs that fix the meaning of a cached score."""
+    return {
+        "scorerCommit": paper_commit(src),
+        "datasetRevision": fleurs_revision(lang),
+        "modelRevision": MODEL_REVISION,
+        "negativeSeed": NEGATIVE_SEED,
+    }
 
 
 def decode_audio(cell: dict[str, Any]):
@@ -210,7 +238,8 @@ def mean(values: list[float]) -> float:
 
 
 def cmd_score(args: argparse.Namespace) -> None:
-    sys.path.insert(0, str(paper_src()))
+    src = paper_src()
+    sys.path.insert(0, str(src))
     from rangsitra.data.normalization import normalize_text
     from rangsitra.scoring.negatives import assign_negatives
 
@@ -297,7 +326,10 @@ def cmd_score(args: argparse.Namespace) -> None:
                 print(f"[{lang}] scored {count}/{len(rows)}", flush=True)
 
         out = WORK / f"candidates-{lang}.json"
-        out.write_text(json.dumps({"language": lang, "count": len(results), "candidates": results}, ensure_ascii=False))
+        out.write_text(json.dumps(
+            {"language": lang, "count": len(results), "provenance": provenance(src, lang), "candidates": results},
+            ensure_ascii=False,
+        ))
         print(f"[{lang}] wrote {out} ({len(results)} clips)", flush=True)
 
 
@@ -385,22 +417,45 @@ def cmd_export(args: argparse.Namespace) -> None:
     from rangsitra.data.normalization import normalize_text
 
     picks = json.loads(PICKS.read_text())
-    CONTENT.mkdir(parents=True, exist_ok=True)
-    PUBLIC.mkdir(parents=True, exist_ok=True)
-    for old in PUBLIC.glob("*"):
-        if old.suffix in (".m4a", ".png"):
-            old.unlink()
 
-    scorer = Scorer()
+    # Read and check the cached scores first. A fault here must cost nothing.
     candidates: dict[str, dict[str, Any]] = {}
     pools: dict[str, list[dict[str, Any]]] = {}
     for lang in LANGS:
         path = WORK / f"candidates-{lang}.json"
         if not path.exists():
             continue
-        pools[lang] = json.loads(path.read_text())["candidates"]
+        cache = json.loads(path.read_text())
+        recorded = cache.get("provenance")
+        if recorded is None:
+            if not args.allow_old_cache:
+                sys.exit(
+                    f"{path.name} does not record the scorer commit and the dataset revision. "
+                    "Run `score` again, or pass --allow-old-cache if you know that the inputs did not change."
+                )
+            print(f"[{lang}] warning: the cache has no record of its inputs", flush=True)
+        else:
+            current = provenance(src, lang)
+            changed = [key for key in current if recorded.get(key) != current[key]]
+            if changed:
+                sys.exit(
+                    f"{path.name} comes from other inputs ({', '.join(changed)} changed). "
+                    "The cached row indices and scores are not valid now. Run `score` again."
+                )
+        pools[lang] = cache["candidates"]
         for item in pools[lang]:
             candidates[item["sample_id"]] = item
+
+    missing = [pick["id"] for pick in picks["clips"] if pick["id"] not in candidates]
+    if missing:
+        sys.exit(f"No cached score for: {', '.join(missing)}. Run `score` for these languages first.")
+
+    # Write to a staging directory. The current assets stay until the full export succeeds.
+    stage = WORK / "export-stage"
+    shutil.rmtree(stage, ignore_errors=True)
+    stage.mkdir(parents=True)
+
+    scorer = Scorer()
 
     tables: dict[str, Any] = {}
     clips = []
@@ -416,8 +471,8 @@ def cmd_export(args: argparse.Namespace) -> None:
             audio, _ = decode_audio(tables[lang][row_index].as_py())
             encoded = processor.feature_extractor(audio, sampling_rate=16000, return_attention_mask=True)
             frames = int(encoded.attention_mask[0].sum())
-            write_audio(audio, PUBLIC / f"{name}.m4a")
-            size = write_mel(encoded.input_features[0], frames, PUBLIC / f"{name}.png")
+            write_audio(audio, stage / f"{name}.m4a")
+            size = write_mel(encoded.input_features[0], frames, stage / f"{name}.png")
             return {"audio": f"/papers/audio-grounding/{name}.m4a", "mel": f"/papers/audio-grounding/{name}.png", "melSize": size}
 
         own_files = export_audio(item["row_index"], slug)
@@ -492,6 +547,8 @@ def cmd_export(args: argparse.Namespace) -> None:
     payload = {
         "model": MODEL_ID,
         "modelRevision": MODEL_REVISION[:12],
+        # The check above stops the export when the cache comes from another commit,
+        # so this value is also the commit at scoring time. An old cache has no record.
         "scorerCommit": paper_commit(src),
         "negativeSeed": NEGATIVE_SEED,
         "unit": "nats per token",
@@ -500,8 +557,19 @@ def cmd_export(args: argparse.Namespace) -> None:
         "phrases": phrase_scores,
         "clips": clips,
     }
-    (CONTENT / "clips.json").write_text(json.dumps(payload, ensure_ascii=False, indent=1) + "\n")
-    print(f"wrote {CONTENT / 'clips.json'}")
+    (stage / "clips.json").write_text(json.dumps(payload, ensure_ascii=False, indent=1) + "\n")
+
+    # The export is complete. Only now replace the assets of the site.
+    CONTENT.mkdir(parents=True, exist_ok=True)
+    PUBLIC.mkdir(parents=True, exist_ok=True)
+    for old in PUBLIC.glob("*"):
+        if old.suffix in (".m4a", ".png"):
+            old.unlink()
+    for new in sorted(stage.iterdir()):
+        target = CONTENT / new.name if new.name == "clips.json" else PUBLIC / new.name
+        shutil.move(str(new), str(target))
+    stage.rmdir()
+    print(f"wrote {CONTENT / 'clips.json'} and the assets in {PUBLIC}")
 
 
 def main() -> None:
@@ -514,6 +582,11 @@ def main() -> None:
     score.add_argument("--max-s", type=float, default=11.0)
     score.set_defaults(run=cmd_score)
     export = sub.add_parser("export", help="export the picked clips")
+    export.add_argument(
+        "--allow-old-cache",
+        action="store_true",
+        help="accept cached scores that do not record the scorer commit and the dataset revision",
+    )
     export.set_defaults(run=cmd_export)
     args = parser.parse_args()
     args.run(args)

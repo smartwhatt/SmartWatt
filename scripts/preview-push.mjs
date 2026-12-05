@@ -90,18 +90,22 @@ if (apply) {
   if (!additive.length) {
     console.log('\nNo additive statement to run.')
   } else {
-    const { sql } = await import('@payloadcms/db-postgres')
+    const { eq, sql } = await import('@payloadcms/db-postgres/drizzle')
+    const migrations = adapter.tables.payload_migrations
+
+    // One transaction holds the schema change and the bookkeeping. A fault in
+    // either part leaves the database as it was, so a second run starts clean.
     await adapter.drizzle.transaction(async (tx) => {
       for (const statement of additive) await tx.execute(sql.raw(statement))
+
+      // Same bookkeeping as Payload's own dev push: one row with batch -1.
+      const marker = await tx.select({ id: migrations.id }).from(migrations).where(eq(migrations.batch, -1))
+      if (marker.length) {
+        await tx.update(migrations).set({ updatedAt: sql`CURRENT_TIMESTAMP` }).where(eq(migrations.batch, -1))
+      } else {
+        await tx.insert(migrations).values({ name: 'dev', batch: -1 })
+      }
     })
-    // Same bookkeeping as Payload's own dev push.
-    const table = adapter.schemaName ? `"${adapter.schemaName}"."payload_migrations"` : '"payload_migrations"'
-    const existing = await adapter.execute({ drizzle: adapter.drizzle, raw: `SELECT id FROM ${table} WHERE batch = '-1'` })
-    if (!existing.rows.length) {
-      await adapter.drizzle.insert(adapter.tables.payload_migrations).values({ name: 'dev', batch: -1 })
-    } else {
-      await adapter.execute({ drizzle: adapter.drizzle, raw: `UPDATE ${table} SET updated_at = CURRENT_TIMESTAMP WHERE batch = '-1'` })
-    }
     console.log(`\nApplied ${additive.length} additive statement(s) in one transaction.`)
   }
 }
