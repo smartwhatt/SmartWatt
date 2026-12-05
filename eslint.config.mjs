@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Local tools and test builds. None of this is committed.
+    ".tmp/**",
   ]),
 ]);
 

@@ -131,8 +131,8 @@ existing paper gets the new bundle; a new slug becomes a draft made from the
 `record.json` of the project.
 
 Look at a published paper at `/papers/<slug>`. Look at a draft at
-`/dev/paper-preview/<slug>` while the dev server runs, or set the paper to
-**Published** in `/admin`.
+`/dev/paper-preview/<slug>` while the dev server runs and you are signed in to
+`/admin`, or set the paper to **Published**.
 
 The starter template, the build, and the checks are in
 [`paper-kit/`](paper-kit). The agent skill for this work is

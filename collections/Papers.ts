@@ -6,16 +6,7 @@ import type {
 } from 'payload'
 
 import { authenticated, publishedOrSignedIn } from '../lib/access'
-
-function slugify(value: string) {
-  return value
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 80)
-}
+import { slugify } from '../lib/papers/slug'
 
 /**
  * The site caches pages for 60 seconds. A save in the admin panel refreshes them at once.
@@ -54,11 +45,32 @@ const validateBundle: UploadFieldSingleValidation = (value, { data }) => {
   return 'A published interactive paper needs a bundle.'
 }
 
-/** A published notebook paper with no notebook file gives a page with no body. */
-const validateNotebook: UploadFieldSingleValidation = (value, { data }) => {
+/**
+ * A published notebook paper with no notebook file gives a page with no body.
+ *
+ * This validator replaces the default validator of an upload field, so it also
+ * does the checks that the default does: the file must exist and it must pass
+ * the `filterOptions` of the field. Without that, the picker would limit the
+ * choices and the API would not.
+ */
+const validateNotebook: UploadFieldSingleValidation = async (value, { data, event, req }) => {
   const paper = data as { bodyType?: string; status?: string }
-  if (paper?.bodyType !== 'notebook' || paper?.status !== 'published' || value) return true
-  return 'A published notebook paper needs a notebook file.'
+  if (paper?.bodyType !== 'notebook') return true
+  if (!value) return paper.status === 'published' ? 'A published notebook paper needs a notebook file.' : true
+
+  const id =
+    typeof value === 'object' && value !== null ? (value as { id?: number | string }).id : (value as number | string)
+  if (id === undefined || id === null) return 'Choose a notebook file.'
+  // The admin panel asks on each change. A query there would be wasted work.
+  if (event === 'onChange') return true
+
+  try {
+    const file = await req.payload.findByID({ collection: 'paper-files', id, depth: 0, overrideAccess: true })
+    if (!file?.filename?.toLowerCase().endsWith('.ipynb')) return 'The notebook must be one of the Paper files with a .ipynb name.'
+  } catch {
+    return 'The notebook file is missing. Choose another one.'
+  }
+  return true
 }
 
 /**

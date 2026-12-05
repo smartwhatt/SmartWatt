@@ -1,6 +1,5 @@
-import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -17,7 +16,7 @@ import {
   type BundleManifest,
 } from './contract'
 import type { RenderedPaper } from './src/server'
-import { checkHtml } from './verify'
+import { checkHtml, sha256 } from './verify'
 
 export const KIT = path.dirname(fileURLToPath(import.meta.url))
 export const SITE = path.resolve(KIT, '..')
@@ -40,10 +39,6 @@ async function walk(directory: string, base = directory): Promise<string[]> {
     else found.push(path.relative(base, full).split(path.sep).join('/'))
   }
   return found.sort()
-}
-
-function sha256(data: Uint8Array) {
-  return createHash('sha256').update(data).digest('hex')
 }
 
 function kb(bytes: number) {
@@ -119,7 +114,9 @@ export type BuildResult = { name: string; zip: string; directory: string; manife
  * 4. The result is `dist/<name>.zip` and the same files in `dist/bundle/`.
  */
 export async function buildPaper(directory: string): Promise<BuildResult> {
-  const root = path.resolve(directory)
+  // One real path for both builds. A symlinked directory would otherwise give
+  // the CSS Modules a different key in the class map than in the code.
+  const root = await realpath(path.resolve(directory))
   const entry = find(root, ['src/index.tsx', 'src/index.ts'])
   if (!entry) throw new Error(`No src/index.tsx in ${root}.`)
   const islandsFile = find(root, ['src/islands.ts', 'src/islands.tsx'])

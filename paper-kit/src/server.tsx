@@ -24,6 +24,12 @@ function renderPart(Component: ComponentType, prefix: string) {
     if (!empty.test(html)) throw new Error(`The build did not find the wrapper of island "${record.name}".`)
     html = html.replace(empty, (_, open: string, close: string) => open + inner + close)
   }
+
+  // React puts a preload link in front of each <img>. The link is only an
+  // optimisation, and the site renders the part as one root element, so remove
+  // it. The browser loads the image from the <img> itself.
+  html = html.replace(/<link rel="preload" as="image"[^>]*\/?>/g, '')
+
   return { html, islands: list.map((record) => record.name) }
 }
 

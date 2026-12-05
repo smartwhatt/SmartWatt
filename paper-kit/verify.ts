@@ -5,6 +5,7 @@ import { unzipSync } from 'fflate'
 import {
   BASE_TOKEN,
   BUNDLE_LIMITS,
+  ROOT_TAGS,
   classTokenPattern,
   isSharedClass,
   parseManifest,
@@ -41,8 +42,9 @@ export function checkHtml(part: string, html: string, hasFile: (path: string) =>
     throw new Error(`The ${part} has a script address.`)
   }
   // The site puts the root element in the page itself, with no wrapper, so CSS selectors stay the same.
-  if (!/^<([a-z][a-z0-9]*)\b[^>]*>[\s\S]*<\/\1>$/.test(html) || rootCount(html) !== 1) {
-    throw new Error(`The ${part} must render one root element, for example one <div> or one <figure>.`)
+  const root = html.match(/^<([a-z][a-z0-9]*)\b[^>]*>[\s\S]*<\/\1>$/)
+  if (!root || rootCount(html) !== 1 || !(ROOT_TAGS as readonly string[]).includes(root[1])) {
+    throw new Error(`The ${part} must render one root element, for example one <div>, one <figure>, or one <main>.`)
   }
 }
 

@@ -38,7 +38,7 @@ needs `DEV_SEED_TOKEN` in `.env.local`, and it works only in development.
 
 Look at the page at `/papers/<slug>` when the paper is published, or at
 `/dev/paper-preview/<slug>` when it is a draft. The preview route exists only
-in development.
+in development, and it asks for a signed-in editor: sign in at `/admin` first.
 
 To go back to an older bundle, open the paper in `/admin`, select the older
 bundle on the **Body** tab, and save.
@@ -115,6 +115,10 @@ The build checks these rules. The site checks them again on each upload.
   The build refuses a token that is not in `SHARED_CLASSES` of
   [`paper-kit/contract.ts`](../paper-kit/contract.ts).
 - A path in the zip is plain: letters, digits, `.`, `_`, `-`, and `/`. No `..`.
+- The root element is one of `article`, `aside`, `div`, `dl`, `figure`, `footer`,
+  `header`, `main`, `nav`, `ol`, `p`, `section`, `span`, `table`, or `ul`.
+  The build removes the image preload links that React adds, so an `<img>` does
+  not break the one-root rule.
 - File types: `html`, `css`, `js`, `json`, `csv`, `png`, `jpg`, `jpeg`, `webp`,
   `avif`, `svg`, `m4a`, `mp3`, `woff2`.
 
@@ -143,6 +147,29 @@ This bit the Audio Grounding page: `.back` and `.affiliations` of
 of the site also set, and the page moved by a few pixels when the order of the
 CSS chunks changed. The rules now have one owner each.
 
+## Security
+
+A bundle is **code**. Its script runs in the origin of this site, which is also
+the origin of `/admin` and of the Payload API. A script in an uploaded bundle
+can therefore act as a signed-in editor: it can call the API with the session
+cookie of the reader. Upload only a bundle that you built, or that you read.
+
+The checks below reduce the risk. They do not remove it.
+
+- The upload hook refuses a script element, an inline event handler, a script
+  address, and any external element in the HTML. The script of a bundle is
+  `page.js` from the bundle itself.
+- A production Content-Security-Policy header on `/papers` allows code, styles,
+  fonts, images, and media only from this site, the Blob store, and, for
+  images, any HTTPS host.
+- Only an editor can list the bundles. A bundle URL from the Blob store is
+  unlisted but public; the folder name holds the hash of the zip, so nobody can
+  guess it without the zip.
+
+A full separation needs a second origin: serve `/papers` on its own domain, so
+the admin cookie of this site does not reach it. That is a deployment change
+(a domain in Vercel and DNS), not a code change.
+
 ## How the site makes the page
 
 1. **Upload.** The `paper-bundles` collection takes a `.zip` and checks it with
@@ -170,7 +197,8 @@ from this site and its Blob store.
 
 - **Paper bundles** (`paper-bundles`): the zip, plus the values that the upload
   hook writes (`name`, `sha256`, `base`, `manifest`, `fileCount`) and an
-  optional note. Delete a record to remove its folder from the Blob store, when
+  optional note. An anonymous reader cannot list this collection; a draft
+  paper stays private. Delete a record to remove its folder from the Blob store, when
   no other record has the same zip. A bundle that a paper uses cannot be
   deleted: select another bundle on that paper first.
 - **Papers**: on the **Body** tab, set **Body type** to `Interactive` and select
@@ -194,9 +222,24 @@ npm run build
 | `The hash of … does not agree` | The zip changed after the manifest was written. Build again; do not edit `dist/`. |
 | A bundle upload fails with 400 | Read the message: it names the file and the rule. `npm run paper -- check dist/<name>.zip` gives the same check without an upload. |
 | `A paper bundle needs the Blob store` | `BLOB_READ_WRITE_TOKEN` is not set in `.env.local`. |
+| A browser upload fails with `The upload has no file data` | The zip did not reach a temp file. Try again, or use `npm run paper -- publish`. |
+| A PDF upload is refused after it reaches the store | The bytes do not agree with the name. The record is removed. Upload the correct file. |
 | The page shows the old figures | The paper record points to an older bundle, or the zip hash did not change. Build again, publish again, and check the bundle on the paper record. |
 | The figures do not move | Open the browser console. Check that the component is exported from `src/islands.ts`, that its props are JSON, and, in production, that the CSP header allows the Blob host. |
 | A draft has no page | A draft gives 404 in production by design. Use `/dev/paper-preview/<slug>` in development, or set the paper to published. |
+
+## Notes on the upload path
+
+- A browser upload goes to the Blob store before a Payload hook runs. Payload
+  downloads the bytes of an image and of a file that has a MIME allow list, but
+  not of another file. So the check of a paper file (`.pdf`, `.csv`, `.ipynb`)
+  can happen after the file is in the store. For a new record, a failed check
+  removes the record and its file. For a replaced file, the record stays and
+  the editor uploads a correct file.
+- `publish` normalizes the slug with the same rule as the CMS, so a second
+  publish finds the paper that the first publish made.
+- A symlinked project directory works: the build uses the real path for both
+  its passes.
 
 ## Format version
 

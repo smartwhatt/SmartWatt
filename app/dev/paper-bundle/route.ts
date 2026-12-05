@@ -1,9 +1,11 @@
 import { revalidatePath } from 'next/cache'
-import { getPayload, type Payload, type RequiredDataFromCollectionSlug } from 'payload'
+import { APIError, getPayload, type Payload, type RequiredDataFromCollectionSlug } from 'payload'
 
 import config from '@payload-config'
-import type { Paper, PaperBundle } from '@/payload-types'
+import { BUNDLE_LIMITS } from '@/paper-kit/contract'
 import { openBundle } from '@/paper-kit/verify'
+import { slugify } from '@/lib/papers/slug'
+import type { Paper, PaperBundle } from '@/payload-types'
 
 export const dynamic = 'force-dynamic'
 
@@ -27,7 +29,10 @@ const RECORD_FIELDS = [
 
 type Body = { bundle: File; slug: string; record?: Record<string, unknown> }
 
+/** The request has an error that the caller can fix. */
 class BadRequest extends Error {}
+/** The zip is not a bundle that the site can use. */
+class BadBundle extends Error {}
 
 /**
  * Check the form of the request.
@@ -36,6 +41,13 @@ class BadRequest extends Error {}
  * optional JSON of the project. A record with an error changes nothing.
  */
 async function parse(request: Request): Promise<Body> {
+  // Refuse an oversized body before the multipart parser buffers it. The file
+  // size is checked again after the parse, because a caller can omit the header.
+  const declared = Number(request.headers.get('content-length'))
+  if (Number.isFinite(declared) && declared > BUNDLE_LIMITS.zipBytes + 1024 * 1024) {
+    throw new BadRequest(`The upload is larger than ${BUNDLE_LIMITS.zipBytes / 1024 / 1024} MB.`)
+  }
+
   let form: FormData
   try {
     form = await request.formData()
@@ -46,9 +58,16 @@ async function parse(request: Request): Promise<Body> {
   const bundle = form.get('bundle')
   if (!(bundle instanceof File) || bundle.size === 0) throw new BadRequest('"bundle" must be a .zip file.')
   if (!bundle.name.toLowerCase().endsWith('.zip')) throw new BadRequest('"bundle" must be a .zip file.')
+  if (bundle.size > BUNDLE_LIMITS.zipBytes) {
+    throw new BadRequest(`"bundle" is larger than ${BUNDLE_LIMITS.zipBytes / 1024 / 1024} MB.`)
+  }
 
   const rawSlug = form.get('slug')
-  if (typeof rawSlug !== 'string' || !/^[a-z0-9][a-z0-9-]{0,62}$/.test(rawSlug)) {
+  if (typeof rawSlug !== 'string') throw new BadRequest('"slug" is missing.')
+  // The paper record normalizes its slug on save. Use the same rule here, so a
+  // second publish finds the paper that the first publish made.
+  const slug = slugify(rawSlug)
+  if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(slug)) {
     throw new BadRequest('"slug" must use lower-case letters, digits, and hyphens.')
   }
 
@@ -66,7 +85,7 @@ async function parse(request: Request): Promise<Body> {
     record = value as Record<string, unknown>
   }
 
-  return { bundle, slug: rawSlug, record }
+  return { bundle, slug, record }
 }
 
 /** The paper fields of a record. The project keeps its own keys, such as "files". */
@@ -83,12 +102,17 @@ function paperData(record: Record<string, unknown> | undefined, slug: string) {
   return data
 }
 
-/** A bundle with this zip, or a new one. The hash is the name of the folder. */
+/** The bundle with this zip, or a new one. The hash is the name of the folder. */
 async function uploadBundle(payload: Payload, file: File, note: string | undefined) {
   const data = Buffer.from(await file.arrayBuffer())
 
-  // All checks come before the first write. The hook runs them again.
-  const opened = openBundle(data)
+  // All checks come before the first write. The upload hook runs them again.
+  let opened
+  try {
+    opened = openBundle(data)
+  } catch (error) {
+    throw new BadBundle(error instanceof Error ? error.message : 'The bundle is not valid.')
+  }
 
   const existing = await payload.find({ collection: 'paper-bundles', where: { sha256: { equals: opened.sha256 } }, limit: 1, depth: 0 })
   if (existing.docs[0]) return { doc: existing.docs[0] as PaperBundle, created: false }
@@ -105,7 +129,8 @@ async function uploadBundle(payload: Payload, file: File, note: string | undefin
  * Local authoring endpoint for an interactive paper. It is not available in a
  * production build.
  *
- * 1. It checks the request and the zip. A request with an error changes nothing.
+ * 1. It checks the request, the zip, and (for a new paper) the record. A
+ *    request with an error changes nothing.
  * 2. It stores the zip as a paper bundle. A zip that the site already has is
  *    used again, not stored twice.
  * 3. It attaches the bundle to the paper with the slug. When no paper has the
@@ -132,32 +157,54 @@ export async function POST(request: Request) {
     throw error
   }
 
-  let bundle: { doc: PaperBundle; created: boolean }
-  try {
-    bundle = await uploadBundle(await getPayload({ config }), body.bundle, request.headers.get('x-bundle-note') ?? undefined)
-  } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : 'The bundle is not valid.' }, { status: 400 })
-  }
-
   const payload = await getPayload({ config })
   const found = await payload.find({ collection: 'papers', where: { slug: { equals: body.slug } }, limit: 1, depth: 0 })
   const existing = found.docs[0]
 
+  // A record that a hook will refuse must fail before the zip goes to the store.
+  let draft: Partial<Omit<Paper, 'id' | 'createdAt' | 'updatedAt'>> | undefined
+  if (!existing) {
+    try {
+      draft = paperData(body.record, body.slug)
+    } catch (error) {
+      if (error instanceof BadRequest) return Response.json({ error: error.message }, { status: 400 })
+      throw error
+    }
+  }
+
+  let bundle: { doc: PaperBundle; created: boolean }
+  try {
+    bundle = await uploadBundle(payload, body.bundle, request.headers.get('x-bundle-note') ?? undefined)
+  } catch (error) {
+    if (error instanceof BadBundle) return Response.json({ error: error.message }, { status: 400 })
+    // A Blob write or a database fault is not the fault of the bundle.
+    console.error('The paper bundle could not be stored.', error)
+    return Response.json({ error: 'The bundle could not be stored. The server log has the details.' }, { status: 500 })
+  }
+
   let paper: Paper
   let created: boolean
-  if (existing) {
-    paper = (await payload.update({
-      collection: 'papers',
-      id: existing.id,
-      data: { bodyType: 'interactive', bundle: bundle.doc.id },
-    })) as Paper
-    created = false
-  } else {
-    paper = (await payload.create({
-      collection: 'papers',
-      data: { ...paperData(body.record, body.slug), bundle: bundle.doc.id } as RequiredDataFromCollectionSlug<'papers'>,
-    })) as Paper
-    created = true
+  try {
+    if (existing) {
+      paper = (await payload.update({
+        collection: 'papers',
+        id: existing.id,
+        data: { bodyType: 'interactive', bundle: bundle.doc.id },
+      })) as Paper
+      created = false
+    } else {
+      paper = (await payload.create({
+        collection: 'papers',
+        data: { ...draft, bundle: bundle.doc.id } as RequiredDataFromCollectionSlug<'papers'>,
+      })) as Paper
+      created = true
+    }
+  } catch (error) {
+    if (error instanceof APIError && typeof error.status === 'number' && error.status < 500) {
+      return Response.json({ error: error.message }, { status: 400 })
+    }
+    console.error('The paper record could not be saved.', error)
+    return Response.json({ error: 'The paper record could not be saved. The server log has the details.' }, { status: 500 })
   }
 
   revalidatePath(`/papers/${paper.slug}`)

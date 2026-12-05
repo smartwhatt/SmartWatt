@@ -1,5 +1,7 @@
 import type { CSSProperties } from 'react'
 
+import { ROOT_TAGS } from '@/paper-kit/contract'
+
 /**
  * The root element of one HTML part, ready for React.
  *
@@ -8,7 +10,7 @@ import type { CSSProperties } from 'react'
  */
 export type RootElement = { tag: string; props: Record<string, unknown>; inner: string }
 
-const TAGS = new Set(['div', 'section', 'figure', 'aside', 'article', 'p', 'span', 'header', 'footer', 'nav', 'ul', 'ol', 'dl', 'table'])
+const TAGS = new Set<string>(ROOT_TAGS)
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
 

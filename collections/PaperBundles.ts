@@ -1,8 +1,9 @@
 import { APIError, type CollectionConfig } from 'payload'
 
 import { openBundle } from '../paper-kit/verify'
-import { authenticated, anyone } from '../lib/access'
+import { authenticated } from '../lib/access'
 import { removeBundleFiles, storeBundle } from '../lib/papers/bundle-store'
+import { uploadBytes } from '../lib/papers/upload-bytes'
 
 /** Fields that only the upload hook writes. */
 const SERVER_FIELDS = ['name', 'sha256', 'base', 'manifest', 'fileCount'] as const
@@ -24,10 +25,14 @@ export const PaperBundles: CollectionConfig = {
     useAsTitle: 'filename',
     group: 'Portfolio',
     defaultColumns: ['filename', 'name', 'note', 'createdAt'],
-    description: 'Interactive paper pages. Make a bundle with `npm run paper -- build`, then upload the zip here.',
+    description:
+      'Interactive paper pages. Make a bundle with `npm run paper -- build`, then upload the zip here. A bundle runs its own JavaScript in this site, so upload only a bundle that you built or checked.',
   },
   access: {
-    read: anyone,
+    // Only an editor can list the bundles. A draft paper is not public, so its
+    // bundle must not be in a public list either. The paper page reads the
+    // bundle on the server, where access control does not apply.
+    read: authenticated,
     create: authenticated,
     update: authenticated,
     delete: authenticated,
@@ -42,14 +47,19 @@ export const PaperBundles: CollectionConfig = {
       async ({ data, originalDoc, req }) => {
         const file = req.file
         // No new zip: the server fields stay as they are.
-        if (!file?.data) {
+        if (!file) {
           for (const field of SERVER_FIELDS) data[field] = originalDoc?.[field]
           return data
         }
 
+        // A browser upload streams the zip to a temp file; a local API call
+        // puts the bytes in `file.data`. Read either one.
+        const bytes = await uploadBytes(file)
+        if (!bytes) throw new APIError('The upload has no file data. Try again.', 400)
+
         let bundle
         try {
-          bundle = openBundle(file.data)
+          bundle = openBundle(bytes)
         } catch (error) {
           throw new APIError(error instanceof Error ? error.message : 'The bundle is not valid.', 400, undefined, true)
         }

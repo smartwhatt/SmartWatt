@@ -19,7 +19,8 @@ const PAPER_CSP = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline' ${BLOB}`,
   `style-src 'self' 'unsafe-inline' ${BLOB}`,
-  `img-src 'self' data: blob: ${BLOB}`,
+  // A notebook may show a figure from another host. An image cannot run code.
+  `img-src 'self' data: blob: https: ${BLOB}`,
   `font-src 'self' data: ${BLOB}`,
   `media-src 'self' ${BLOB}`,
   `connect-src 'self' ${BLOB}`,

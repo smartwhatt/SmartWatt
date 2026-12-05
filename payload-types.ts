@@ -382,7 +382,7 @@ export interface PaperFile {
   height?: number | null;
 }
 /**
- * Interactive paper pages. Make a bundle with `npm run paper -- build`, then upload the zip here.
+ * Interactive paper pages. Make a bundle with `npm run paper -- build`, then upload the zip here. A bundle runs its own JavaScript in this site, so upload only a bundle that you built or checked.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "paper-bundles".

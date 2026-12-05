@@ -76,6 +76,12 @@ Work from the repository root. Each step must pass before the next one.
   same element. The order of the two stylesheets is not guaranteed.
 - `.woff2` fonts only.
 
+## Trust
+
+A bundle runs its own JavaScript in the site's origin, next to `/admin`. Upload
+only a bundle that you built or read. Never publish a bundle from an untrusted
+source.
+
 ## Traps
 
 - The site keeps the header, the abstract, the files, and the citation. A
@@ -87,5 +93,8 @@ Work from the repository root. Each step must pass before the next one.
   does not know the real class name. Use a local class inside the island.
 - A bundle zip that does not change does not make a new record. Change the
   project, not the manifest.
+- `publish` normalizes the slug. If `record.json` has no slug, the bundle name
+  is the slug.
+- The draft preview asks for a signed-in editor: sign in at `/admin` first.
 - The dev route `/dev/paper-bundle` and the preview route exist only in
   development. In production, use `/admin`.

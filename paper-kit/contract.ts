@@ -73,6 +73,9 @@ export const BUNDLE_LIMITS = {
   files: 500,
 }
 
+/** The tags that a bundle part can use for its root element. */
+export const ROOT_TAGS = ['article', 'aside', 'div', 'dl', 'figure', 'footer', 'header', 'main', 'nav', 'ol', 'p', 'section', 'span', 'table', 'ul'] as const
+
 export type BundleContentsItem = { id: string; label: string }
 
 export type BundleManifest = {
