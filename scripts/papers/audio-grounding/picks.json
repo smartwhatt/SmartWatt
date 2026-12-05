@@ -1,0 +1,11 @@
+{
+  "clips": [
+    { "id": "en-1554-358", "role": "A specific sentence" },
+    { "id": "en-1577-100", "role": "A common phrase" },
+    { "id": "th-1515-9", "role": "Names need the audio" },
+    { "id": "th-1659-140", "role": "Same loss, half the gain" },
+    { "id": "th-1607-316", "role": "Low loss" },
+    { "id": "id-1607-141", "role": "The same sentence in Indonesian" }
+  ],
+  "phrases": ["thank you for watching"]
+}
