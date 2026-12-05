@@ -10,13 +10,12 @@ function escape(text: string) {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
-/** Code to highlighted HTML. An unknown language renders as plain text. */
+/**
+ * Code to highlighted HTML. A language that Shiki does not know renders as
+ * plain text. A fault in a known language is a real error and is not caught.
+ */
 export async function highlight(code: string, language: string) {
   const name = ALIASES[language.toLowerCase()] ?? language.toLowerCase()
   if (!(name in bundledLanguages)) return `<pre><code>${escape(code)}</code></pre>`
-  try {
-    return await codeToHtml(code, { lang: name, theme })
-  } catch {
-    return `<pre><code>${escape(code)}</code></pre>`
-  }
+  return codeToHtml(code, { lang: name, theme })
 }

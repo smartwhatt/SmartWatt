@@ -39,22 +39,28 @@ export function sanitize(html: string) {
   })
 }
 
-type Math = { tex: string; display: boolean }
+type Math = { tex: string; display: boolean; raw: string }
 
 // Code comes first, so a dollar sign in code is not math.
 const SEGMENT =
   /(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]+`)|\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|(?<![\\$\w])\$(?!\s)([^$\n]+?)(?<![\s\\])\$(?![\d$])/g
 
+const SLOT = /KATEXSLOT(\d+)END/g
+
+// One HTML tag, or one slot in the text between tags.
+const TAG_OR_SLOT = /<(\/?)([a-zA-Z][\w-]*)\b[^>]*>|KATEXSLOT(\d+)END/g
+
 function token(index: number) {
   return `KATEXSLOT${index}END`
 }
 
+function escape(text: string) {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+}
+
+/** `throwOnError: false` makes KaTeX show invalid TeX in red. Any other error is a real fault. */
 export function renderMath(tex: string, display: boolean) {
-  try {
-    return katex.renderToString(tex.trim(), { displayMode: display, throwOnError: false, strict: 'ignore' })
-  } catch {
-    return `<code>${sanitizeHtml(tex, { allowedTags: [], allowedAttributes: {} })}</code>`
-  }
+  return katex.renderToString(tex.trim(), { displayMode: display, throwOnError: false, strict: 'ignore' })
 }
 
 /**
@@ -67,6 +73,10 @@ export function renderMath(tex: string, display: boolean) {
  *
  * KaTeX output goes in after the sanitize step, because the sanitizer removes
  * the attributes that KaTeX needs.
+ *
+ * Step 4 puts math only in text. A token that Markdown moved into an attribute
+ * (a link address with dollar signs) or into a code block gets its source text
+ * back, because KaTeX markup there breaks the link or the code.
  */
 export function renderMarkdown(source: string, attachments: Record<string, string> = {}) {
   const math: Math[] = []
@@ -74,7 +84,7 @@ export function renderMarkdown(source: string, attachments: Record<string, strin
   let text = source.replace(SEGMENT, (match, code, block, bracket, paren, inline) => {
     if (code !== undefined) return match
     const tex = block ?? bracket ?? paren ?? inline
-    math.push({ tex, display: block !== undefined || bracket !== undefined })
+    math.push({ tex, display: block !== undefined || bracket !== undefined, raw: match })
     return token(math.length - 1)
   })
 
@@ -84,8 +94,17 @@ export function renderMarkdown(source: string, attachments: Record<string, strin
   )
 
   const html = sanitize(marked.parse(text, { async: false }) as string)
+  const sourceOf = (match: string, index: string) => escape(math[Number(index)]?.raw ?? match)
 
-  return html.replace(/KATEXSLOT(\d+)END/g, (match, index: string) => {
+  // The sanitizer escapes ">" in attribute values, so "<…>" is always one whole tag.
+  let codeDepth = 0
+  return html.replace(TAG_OR_SLOT, (match, closing: string | undefined, tag: string | undefined, index: string) => {
+    if (tag) {
+      const name = tag.toLowerCase()
+      if (name === 'code' || name === 'pre') codeDepth = Math.max(0, codeDepth + (closing ? -1 : 1))
+      return match.replace(SLOT, sourceOf)
+    }
+    if (codeDepth > 0) return sourceOf(match, index)
     const item = math[Number(index)]
     return item ? renderMath(item.tex, item.display) : match
   })

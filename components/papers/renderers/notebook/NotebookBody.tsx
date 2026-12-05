@@ -1,14 +1,14 @@
 import 'katex/dist/katex.min.css'
 
 import site from '@/components/site/site.module.css'
-import type { Paper, PaperFile } from '@/lib/papers'
+import type { PaperFile } from '@/lib/papers'
 import { formatBytes, readPaperFile } from '@/lib/papers/files'
 
 import r from '../renderers.module.css'
 import { highlight } from './highlight'
 import { renderMarkdown, renderMath, sanitize } from './markdown'
 import n from './notebook.module.css'
-import { parseNotebook, type Notebook, type NotebookCell, type NotebookOutput } from './parse'
+import { parseNotebook, type NotebookCell, type NotebookOutput } from './parse'
 
 function Output({ output }: { output: NotebookOutput }) {
   switch (output.kind) {
@@ -81,16 +81,13 @@ async function Cell({ cell, language }: { cell: NotebookCell; language: string }
 /**
  * A Jupyter notebook as a static page. The server does all the work: the
  * browser gets HTML and CSS only.
+ *
+ * A read error or a parse error is not caught here. It goes to the error page,
+ * so Next.js does not cache a paper page that has no notebook. The upload step
+ * already refuses a file that does not parse.
  */
-export default async function NotebookBody({ paper, file }: { paper: Paper; file: PaperFile }) {
-  let notebook: Notebook | null = null
-  let problem = ''
-  try {
-    notebook = parseNotebook(await readPaperFile(file))
-  } catch (error) {
-    problem = error instanceof Error ? error.message : 'The notebook did not load.'
-    console.error(`Could not render the notebook of "${paper.slug}".`, error)
-  }
+export default async function NotebookBody({ file }: { file: PaperFile }) {
+  const notebook = parseNotebook(await readPaperFile(file))
 
   return (
     <section className={site.section} id="body" data-reveal>
@@ -107,20 +104,14 @@ export default async function NotebookBody({ paper, file }: { paper: Paper; file
         </div>
       </div>
 
-      {notebook ? (
-        <>
-          <p className={n.meta}>
-            {[notebook.language, `${notebook.cells.length} cells`, formatBytes(file.filesize)].filter(Boolean).join(' · ')}
-          </p>
-          <div className={n.cells}>
-            {notebook.cells.map((cell, index) => (
-              <Cell key={index} cell={cell} language={notebook.language} />
-            ))}
-          </div>
-        </>
-      ) : (
-        <p className={n.note}>The notebook does not show on this page. {problem} You can download the file.</p>
-      )}
+      <p className={n.meta}>
+        {[notebook.language, `${notebook.cells.length} cells`, formatBytes(file.filesize)].filter(Boolean).join(' · ')}
+      </p>
+      <div className={n.cells}>
+        {notebook.cells.map((cell, index) => (
+          <Cell key={index} cell={cell} language={notebook.language} />
+        ))}
+      </div>
     </section>
   )
 }

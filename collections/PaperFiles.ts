@@ -1,20 +1,18 @@
-import { APIError, type CollectionConfig } from 'payload'
+import type { CollectionConfig } from 'payload'
 
 import { anyone, authenticated } from '../lib/access'
-
-/** File types a paper can carry: the PDF, slides, a notebook, figures, audio, data. */
-export const PAPER_FILE_EXTENSIONS = ['ipynb', 'pdf', 'png', 'jpg', 'jpeg', 'webp', 'm4a', 'mp3', 'json', 'csv']
-
-function extensionOf(name: string) {
-  const dot = name.lastIndexOf('.')
-  return dot === -1 ? '' : name.slice(dot + 1).toLowerCase()
-}
+import { assertPaperFileContent, assertPaperFileName } from '../lib/papers/upload-policy'
 
 /**
  * Uploads that belong to papers. Vercel Blob stores the files in production.
  *
  * A browser sends no MIME type for `.ipynb`, so this collection does not use a
- * `mimeTypes` list. The hook below checks the file extension.
+ * `mimeTypes` list, and it sets `allowRestrictedFileTypes` so that Payload
+ * accepts a direct upload with no MIME type. The hook below does the checks in
+ * place of Payload: the file extension first, then the bytes of the file.
+ *
+ * A direct upload reaches the Blob store before this hook runs. The plugin
+ * `guardPaperUploads` in payload.config.ts checks the extension before that.
  */
 export const PaperFiles: CollectionConfig = {
   slug: 'paper-files',
@@ -39,16 +37,10 @@ export const PaperFiles: CollectionConfig = {
     beforeOperation: [
       ({ operation, req }) => {
         if (operation !== 'create' && operation !== 'update') return
-        const name = req.file?.name
-        if (!name) return
-        if (!PAPER_FILE_EXTENSIONS.includes(extensionOf(name))) {
-          throw new APIError(
-            `This file type is not allowed. Use one of: ${PAPER_FILE_EXTENSIONS.join(', ')}.`,
-            400,
-            undefined,
-            true,
-          )
-        }
+        const file = req.file
+        if (!file?.name) return
+        assertPaperFileName(file.name)
+        assertPaperFileContent(file.name, file.data)
       },
     ],
   },

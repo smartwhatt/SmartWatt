@@ -12,6 +12,7 @@ import { Papers } from './collections/Papers'
 import { Users } from './collections/Users'
 import { Work } from './collections/Work'
 import { Site } from './globals/Site'
+import { guardPaperUploads } from './lib/papers/upload-policy'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -48,6 +49,8 @@ export default buildConfig({
         'paper-files': { disablePayloadAccessControl: true },
       },
     }),
+    // This plugin wraps the upload route of the Blob plugin, so it comes second.
+    guardPaperUploads,
   ],
   secret: process.env.PAYLOAD_SECRET || '',
   serverURL: process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',

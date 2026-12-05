@@ -9,6 +9,6 @@ import NotebookBody from './notebook/NotebookBody'
  */
 export default function PaperBody({ paper }: { paper: Paper }) {
   if (paper.bodyType === 'article' && paper.body) return <ArticleBody paper={paper} />
-  if (paper.bodyType === 'notebook' && paper.notebook) return <NotebookBody paper={paper} file={paper.notebook} />
+  if (paper.bodyType === 'notebook' && paper.notebook) return <NotebookBody file={paper.notebook} />
   return null
 }
