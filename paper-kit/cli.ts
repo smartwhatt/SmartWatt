@@ -66,10 +66,26 @@ async function commandPublish(args: string[]) {
   const result = await buildPaper(directory)
   for (const line of result.report) console.log(line)
 
+  // The record of the project holds the slug of the paper. The name of the
+  // bundle can be different.
   const recordFile = path.join(path.resolve(directory), 'record.json')
+  let record: { slug?: unknown } = {}
+  if (existsSync(recordFile)) {
+    try {
+      record = JSON.parse(await readFile(recordFile, 'utf8')) as { slug?: unknown }
+    } catch {
+      throw new Error(`${recordFile} is not valid JSON.`)
+    }
+  }
+
+  const slug = option(args, '--slug') ?? (typeof record.slug === 'string' ? record.slug : result.name)
+  if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(slug)) {
+    throw new Error(`The slug "${slug}" must use lower-case letters, digits, and hyphens.`)
+  }
+
   const form = new FormData()
   form.set('bundle', new Blob([await readFile(result.zip)], { type: 'application/zip' }), path.basename(result.zip))
-  form.set('slug', option(args, '--slug') ?? result.name)
+  form.set('slug', slug)
   if (existsSync(recordFile)) form.set('record', await readFile(recordFile, 'utf8'))
 
   const url = option(args, '--url') ?? process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'
