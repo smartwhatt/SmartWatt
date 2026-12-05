@@ -178,7 +178,7 @@ export default function SwapFigure({ clips, pools }: { clips: Clip[]; pools: Rec
             style={{ '--n': clip.units.length } as React.CSSProperties}
             onPointerLeave={() => setProbe(null)}
             role="img"
-            aria-label={`Loss for each unit of the transcript "${clip.text}". Mean loss with own audio: ${fixed(clip.scores.L)}. Mean loss with ${NAME[condition]}: ${fixed(conditionLoss)}.`}
+            aria-label={`Loss for each unit of the transcript "${clip.text}". Mean loss with own audio: ${fixed(clip.scores.L)}. Mean loss with ${NAME[condition]}: ${fixed(conditionLoss)}. The table after the figure gives the value of each unit.`}
           >
             {clip.units.map((item, position) => (
               <span
@@ -243,6 +243,42 @@ export default function SwapFigure({ clips, pools }: { clips: Clip[]; pools: Rec
           </div>
         ))}
       </dl>
+
+      {/* The stems show a value only on hover. This table gives the same values to a keyboard and to a screen reader. */}
+      <details className={`${e.more} ${e.unitMore}`}>
+        <summary>Loss for each unit, as a table</summary>
+        <div className={e.unitScroll}>
+          <table className={e.unitTable}>
+            <caption className={e.srOnly}>
+              Loss in nats for each unit of clip {index + 1}, under the four audio inputs
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Unit</th>
+                {CONDITIONS.map((item) => (
+                  <th key={item.id} scope="col" data-on={condition === item.id}>
+                    {item.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {clip.units.map((item, position) => (
+                <tr key={`${clip.id}-${position}`}>
+                  <th scope="row" lang={clip.lang}>
+                    {item.t}
+                  </th>
+                  {CONDITIONS.map((column) => (
+                    <td key={column.id} data-on={condition === column.id}>
+                      {fixed(item[column.id])}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
 
       <noscript>
         <p className={e.caption}>

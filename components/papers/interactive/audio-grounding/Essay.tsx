@@ -310,7 +310,10 @@ export default function Essay() {
         />
         <p className={e.caption}>
           <b>Fig. 6</b>
-          The best subset against the full pool for each corpus.
+          One selected subset against the full pool for each corpus. Thai and Common Voice show the subset with the
+          lowest error. Indonesian shows matched gain. Stratified gain is lower there, at{' '}
+          {fixed(id.gainS.cer.mean)}%, but its development set shares audio with the training pool, so the figure
+          does not use it.
         </p>
 
         <div className={`${site.prose} ${e.after}`}>

@@ -6,8 +6,9 @@ import e from './essay.module.css'
 export type LessRow = { pool: Pool; full: Arm; subset: Arm }
 
 /**
- * The best subset against the full pool, for each corpus. All rows share the
- * full-pool position, so the direction of the line is the result.
+ * One selected subset against the full pool, for each corpus. The caller
+ * selects the subset. All rows share the full-pool position, so the direction
+ * of the line is the result.
  */
 export default function LessFigure({ rows }: { rows: LessRow[] }) {
   const domain: Domain = [-7.5, 3.5]

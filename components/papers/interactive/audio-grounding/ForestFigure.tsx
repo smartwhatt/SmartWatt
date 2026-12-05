@@ -100,7 +100,7 @@ export default function ForestFigure({ contrasts }: { contrasts: Contrast[] }) {
     <figure className={e.figure}>
       <div className={e.contrastPair}>
         <ContrastPlot contrast={subtraction} domain={featuredDomain} step={1} title="Subtraction helps." />
-        <ContrastPlot contrast={negatives} domain={featuredDomain} step={1} title="Matched negatives do not beat zero features." />
+        <ContrastPlot contrast={negatives} domain={featuredDomain} step={1} title="No clear gain from matched negatives." />
       </div>
       <p className={e.axisTitle}>
         Difference in character error rate, in percentage points. A value below zero favors the first arm.
