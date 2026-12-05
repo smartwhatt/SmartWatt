@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "strict": true,
+    "noEmit": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "skipLibCheck": true,
+    "baseUrl": ".",
+    "typeRoots": ["__SITE__/node_modules/@types"],
+    "paths": {
+      "@paper-kit": ["__KIT__/src/index.ts"],
+      "@paper-kit/math": ["__KIT__/src/components/Equation.tsx"],
+      "*": ["__SITE__/node_modules/*", "__SITE__/node_modules/@types/*"]
+    }
+  },
+  "include": ["src", "__KIT__/env.d.ts"]
+}

@@ -87,14 +87,32 @@ export function assertPaperFileContent(name: string, data: Uint8Array) {
 
 type Json = Record<string, unknown>
 
-/** The file name in a request to the client upload route of the Blob plugin. */
-function requestedName(body: unknown): string | null {
+/** The collection and the file name in a request to the client upload route of the Blob plugin. */
+function requested(body: unknown): { collection: string; name: string } | null {
   if (!body || typeof body !== 'object') return null
-  const { filename, payload } = body as Json
-  // Step 1 asks for a storage path. Step 2 asks for the upload token.
-  if (typeof filename === 'string') return filename
-  const pathname = payload && typeof payload === 'object' ? (payload as Json).pathname : null
-  return typeof pathname === 'string' ? pathname : null
+  const { collectionSlug, filename, payload } = body as Json
+  // Step 1 asks for a storage path.
+  if (typeof filename === 'string' && typeof collectionSlug === 'string') return { collection: collectionSlug, name: filename }
+
+  // Step 2 asks for the upload token. The collection is in the client payload.
+  if (!payload || typeof payload !== 'object') return null
+  const { pathname, clientPayload } = payload as Json
+  if (typeof pathname !== 'string' || typeof clientPayload !== 'string') return null
+  let collection: unknown
+  try {
+    collection = (JSON.parse(clientPayload) as Json | null)?.collectionSlug
+  } catch {
+    collection = clientPayload
+  }
+  return typeof collection === 'string' ? { collection, name: pathname } : null
+}
+
+/** The file rule of each collection on the client upload route. */
+const RULES: Record<string, (name: string) => void> = {
+  'paper-files': assertPaperFileName,
+  'paper-bundles': (name) => {
+    if (extensionOf(name) !== 'zip') refuse('A paper bundle must be a .zip file. Make one with `npm run paper -- build`.')
+  },
 }
 
 /**
@@ -122,9 +140,10 @@ export const guardPaperUploads: Plugin = (config) => {
       // Vercel calls the same route after an upload. That call asks for no token.
       const completed = (body as Json | null)?.type === 'blob.upload-completed'
       if (!completed) {
-        const name = requestedName(body)
-        if (!name) throw new APIError('Invalid upload payload', 400)
-        assertPaperFileName(name)
+        const request = requested(body)
+        const rule = request ? RULES[request.collection] : undefined
+        if (!request || !rule) throw new APIError('Invalid upload payload', 400)
+        rule(request.name)
       }
 
       // The body of a request can be read one time. Give the plugin the parsed copy.

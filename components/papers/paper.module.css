@@ -19,8 +19,10 @@
   padding-bottom: 56px;
 }
 
+/* The element also has the "links" class of the site, which sets the flex
+   display. This rule must not set a display, or the cascade order of the two
+   CSS Modules decides the layout. */
 .back {
-  display: inline-block;
   margin-bottom: 34px;
   animation: enter 620ms var(--ease-out) both;
 }
@@ -119,8 +121,10 @@
   color: var(--soft);
 }
 
+/* The element also has the "details" class of the site, which sets the space
+   above. This rule must not set it, or the cascade order of the two CSS
+   Modules decides the layout. */
 .affiliations {
-  margin-top: 8px;
   animation: enter 620ms var(--ease-out) 360ms both;
 }
 
@@ -407,9 +411,8 @@
   max-width: 64ch;
 }
 
-.citeHead h2 {
-  margin-bottom: 18px;
-}
+/* The section class of the site sets the space under its headings. A rule for
+   this heading here would depend on the cascade order of the two CSS Modules. */
 
 .bibtex {
   margin: 0;

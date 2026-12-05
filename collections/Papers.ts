@@ -2,11 +2,9 @@ import type {
   CollectionAfterChangeHook,
   CollectionAfterDeleteHook,
   CollectionConfig,
-  TextFieldSingleValidation,
   UploadFieldSingleValidation,
 } from 'payload'
 
-import { INTERACTIVE_KEYS, isInteractiveKey } from '../components/papers/interactive/keys'
 import { authenticated, publishedOrSignedIn } from '../lib/access'
 
 function slugify(value: string) {
@@ -49,9 +47,11 @@ const afterDelete: CollectionAfterDeleteHook = async ({ doc }) => {
   return doc
 }
 
-const validateInteractiveKey: TextFieldSingleValidation = (value, { data }) => {
-  if ((data as { bodyType?: string })?.bodyType !== 'interactive') return true
-  return isInteractiveKey(value) || `Use one of these keys: ${INTERACTIVE_KEYS.join(', ')}.`
+/** A published interactive paper with no bundle gives a page with no body. */
+const validateBundle: UploadFieldSingleValidation = (value, { data }) => {
+  const paper = data as { bodyType?: string; status?: string }
+  if (paper?.bodyType !== 'interactive' || paper?.status !== 'published' || value) return true
+  return 'A published interactive paper needs a bundle.'
 }
 
 /** A published notebook paper with no notebook file gives a page with no body. */
@@ -63,8 +63,8 @@ const validateNotebook: UploadFieldSingleValidation = (value, { data }) => {
 
 /**
  * One row per paper. A paper needs only the fields in "Paper" and "Authors".
- * The "Body" tab adds an optional richer page: an interactive essay that lives
- * in code, an uploaded notebook, or an article written here.
+ * The "Body" tab adds an optional richer page: an interactive bundle made with
+ * the paper kit, an uploaded notebook, or an article written here.
  *
  * The CV sync does not touch this collection.
  */
@@ -290,19 +290,27 @@ export const Papers: CollectionConfig = {
               defaultValue: 'none',
               options: [
                 { label: 'None: abstract, files, and citation only', value: 'none' },
-                { label: 'Interactive: a page that lives in code', value: 'interactive' },
+                { label: 'Interactive: an uploaded paper bundle', value: 'interactive' },
                 { label: 'Notebook: an uploaded .ipynb file', value: 'notebook' },
                 { label: 'Article: rich text written here', value: 'article' },
               ],
             },
             {
-              name: 'interactiveKey',
-              type: 'text',
+              name: 'bundle',
+              type: 'upload',
+              relationTo: 'paper-bundles',
+              validate: validateBundle,
               admin: {
                 condition: (data) => data?.bodyType === 'interactive',
-                description: `The key of the page in code. Available: ${INTERACTIVE_KEYS.join(', ')}.`,
+                description: 'The interactive page, made with `npm run paper -- build`. Select an older bundle to go back to it.',
               },
-              validate: validateInteractiveKey,
+            },
+            {
+              // The old key of a page in code. Bundles replaced it. The column
+              // stays until a migration removes it, so a schema push drops no data.
+              name: 'interactiveKey',
+              type: 'text',
+              admin: { hidden: true },
             },
             {
               name: 'notebook',

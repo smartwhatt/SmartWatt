@@ -4,7 +4,8 @@ import { getPayload } from 'payload'
 import config from '@payload-config'
 import { normaliseTitle } from '@/lib/papers/title'
 import type { WorkItem } from '@/lib/site-data'
-import type { Paper as PaperDoc, PaperFile as PaperFileDoc } from '@/payload-types'
+import type { PaperBundleRef } from '@/lib/papers/bundle'
+import type { Paper as PaperDoc, PaperBundle as PaperBundleDoc, PaperFile as PaperFileDoc } from '@/payload-types'
 
 export type PaperBodyType = 'none' | 'interactive' | 'notebook' | 'article'
 
@@ -50,7 +51,7 @@ export type Paper = {
   bibtex: string
   acknowledgment: string
   bodyType: PaperBodyType
-  interactiveKey: string
+  bundle?: PaperBundleRef
   notebook?: PaperFile
   body: unknown
   featured: boolean
@@ -68,6 +69,12 @@ function mapFile(value: number | PaperFileDoc | null | undefined): PaperFile | u
     filesize: value.filesize ?? 0,
     mimeType: value.mimeType ?? '',
   }
+}
+
+/** The bundle of an interactive paper, at depth 1. A bundle with no files is not usable. */
+function mapBundle(value: number | PaperBundleDoc | null | undefined): PaperBundleRef | undefined {
+  if (!value || typeof value !== 'object' || !value.base || !value.sha256 || !value.name) return undefined
+  return { id: String(value.id), name: value.name, sha256: value.sha256, base: value.base, manifest: value.manifest }
 }
 
 function lines(value: string | null | undefined, separator: string) {
@@ -110,7 +117,7 @@ function mapPaper(doc: PaperDoc): Paper {
     bibtex: doc.bibtex ?? '',
     acknowledgment: doc.acknowledgment ?? '',
     bodyType: doc.bodyType,
-    interactiveKey: doc.interactiveKey ?? '',
+    bundle: mapBundle(doc.bundle),
     notebook: mapFile(doc.notebook),
     body: doc.body ?? null,
     featured: Boolean(doc.featured),
@@ -170,6 +177,17 @@ export const getPaper = cache(async (slug: string): Promise<Paper | null> => {
   const doc = result.docs[0]
   return doc ? mapPaper(doc) : null
 })
+
+/**
+ * One paper by its slug, a draft too. Only the dev preview route uses this.
+ * A public page must use `getPaper`.
+ */
+export async function getPaperAnyStatus(slug: string): Promise<Paper | null> {
+  const payload = await getPayload({ config })
+  const result = await payload.find({ collection: 'papers', where: { slug: { equals: slug } }, limit: 1, depth: 1 })
+  const doc = result.docs[0]
+  return doc ? mapPaper(doc) : null
+}
 
 /** The small label that a list row shows for a paper. */
 export function paperLabel(paper: Paper) {

@@ -68,6 +68,7 @@ Payload uses the `payload` Postgres schema. It does not touch the old `public` t
 - Collection **Education**: schools and honours.
 - Collection **Papers**: one record for each paper. See [Papers](#papers).
 - Collection **Paper files**: uploads for papers (PDF, slides, notebooks, figures, audio).
+- Collection **Paper bundles**: the zip of an interactive paper page. See [Paper bundles](docs/paper-bundles.md).
 - Collection **Users**: admin login.
 
 `sourceId` on Work, Experience, and Education makes content sync idempotent. Do not edit it
@@ -96,7 +97,7 @@ The page shows within one minute. No deploy is necessary. A draft gives a 404 pa
 | `None`        | Nothing. The abstract is the body.           | No            |
 | `Article`     | Rich text in the CMS.                        | No            |
 | `Notebook`    | A Jupyter notebook (`.ipynb`, nbformat 4).   | No            |
-| `Interactive` | The key of a page that lives in this repo.   | Yes, one time |
+| `Interactive` | A bundle made with the kit (a zip file).     | No            |
 
 A notebook renders on the server: Markdown, math (KaTeX), code (Shiki), images, tables,
 text, and tracebacks. The page runs no code from the notebook. Cell tags `remove-cell`,
@@ -111,55 +112,31 @@ Only a signed-in editor can read a draft through the Payload API. A fault in the
 does not show as an empty list or a 404 page: the paper routes fail, and Next.js keeps the
 last good page.
 
-### Add an interactive page
+### Add an interactive paper
 
-1. Make a folder in `components/papers/interactive/<key>/` with an `index.ts` that exports
-   an `InteractivePaper` (see `registry.ts`).
-2. Add the key to `components/papers/interactive/keys.ts`.
-3. Add one line to `components/papers/interactive/registry.ts`.
-4. In the CMS, set **Body type** to `Interactive` and type the key.
-
-A paper page loads the code of its own interactive page only.
-
-### The Audio Grounding page
-
-The key is `audio-grounding`. Its data files are in `content/papers/audio-grounding/`.
-Two scripts make them from the paper repository. Run them only when the data changes.
+The page of an interactive paper is not code in this repository. It is a small React
+project in its own folder that builds to one zip. Payload stores the zip, and the site
+renders its HTML, stylesheet, and script. Read [Paper bundles](docs/paper-bundles.md) for
+the format, the API of the kit, and the safety rules.
 
 ```bash
-RANGSITRA_REPO=/path/to/rangsitra-whisper npx tsx scripts/papers/audio-grounding/build-data.ts
+npm run paper -- new ../smartwatt-paper-pages/<name> --name <name>
+npm run paper -- build ../smartwatt-paper-pages/<name>
+npm run paper -- publish ../smartwatt-paper-pages/<name>
 ```
 
-```bash
-RANGSITRA_SRC=/path/to/rangsitra-whisper/src uv run --python 3.12 scripts/papers/audio-grounding/score_clips.py score
-```
+`publish` builds the project, checks the zip, and sends it to `/dev/paper-bundle`. The
+route works only in development, and it needs `DEV_SEED_TOKEN` in `.env.local`. An
+existing paper gets the new bundle; a new slug becomes a draft made from the
+`record.json` of the project.
 
-```bash
-RANGSITRA_SRC=/path/to/rangsitra-whisper/src uv run --python 3.12 scripts/papers/audio-grounding/score_clips.py export
-```
+Look at a published paper at `/papers/<slug>`. Look at a draft at
+`/dev/paper-preview/<slug>` while the dev server runs, or set the paper to
+**Published** in `/admin`.
 
-`score` downloads FLEURS (about 830 MB) and scores the candidates. `export` reads
-`picks.json` and writes the audio, the log-Mel images, and `clips.json`.
-
-`score` records the scorer commit and the dataset revision with the scores. `export` stops
-when those inputs changed. `export` writes to a staging directory first, so the current
-assets stay until the full export succeeds. A cache from before this record needs
-`--allow-old-cache`.
-
-### Seed route
-
-`POST /dev/seed-papers` creates the Audio Grounding record and copies each publication row
-of "Selected work" to a draft paper. It uses the header `x-seed-token` and works only in
-development.
-
-- The route reads files only from the seed directory: `.tmp/seed-files`, or the directory in
-  `DEV_SEED_FILE_DIR`. Copy the PDF files there first.
-- The JSON body names files in that directory: `{"pdf": "paper.pdf", "slides": "slides.pdf"}`.
-  Each file must be a real PDF.
-- A request with an error changes nothing. The route answers with status 400.
-- On an existing record, the route adds only the files that the record does not have.
-- With `"update": true`, it also writes the text fields of the seed file again. It does not
-  change the status, the slug, the order, or the "featured" switch.
+The starter template, the build, and the checks are in
+[`paper-kit/`](paper-kit). The agent skill for this work is
+[`.claude/skills/paper-page/SKILL.md`](.claude/skills/paper-page/SKILL.md).
 
 ### Home page
 

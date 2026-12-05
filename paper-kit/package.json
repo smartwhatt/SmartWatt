@@ -1,0 +1,6 @@
+{
+  "name": "paper-kit",
+  "private": true,
+  "description": "Build kit for the interactive paper pages of this site. See docs/paper-bundles.md.",
+  "sideEffects": ["**/*.css"]
+}

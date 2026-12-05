@@ -1,10 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
-import { loadInteractive } from '@/components/papers/interactive/registry'
-import PaperEndMatter from '@/components/papers/PaperEndMatter'
-import PaperHeader, { type ContentsItem } from '@/components/papers/PaperHeader'
-import PaperBody from '@/components/papers/renderers'
+import PaperView from '@/components/papers/PaperView'
 import SiteShell from '@/components/site/SiteShell'
 import { plainHeadline } from '@/lib/headline'
 import { getPaper, getPapers, type Paper } from '@/lib/papers'
@@ -110,30 +107,10 @@ export default async function PaperPage(props: PageProps<'/papers/[slug]'>) {
   // A draft is not in the list, so a draft slug gives 404.
   if (!paper) notFound()
 
-  const interactive = paper.bodyType === 'interactive' ? await loadInteractive(paper.interactiveKey) : null
-
-  const contents: ContentsItem[] = interactive
-    ? [...interactive.contents, { id: 'abstract', label: 'Abstract' }, { id: 'cite', label: 'Cite this paper' }]
-    : paper.bodyType === 'notebook' || paper.bodyType === 'article'
-      ? [
-          { id: 'body', label: paper.bodyType === 'notebook' ? 'Notebook' : 'Article' },
-          { id: 'abstract', label: 'Abstract' },
-          { id: 'cite', label: 'Cite this paper' },
-        ]
-      : []
-
-  const HeaderFigure = interactive?.HeaderFigure
-  const Credits = interactive?.Credits
-  const Essay = interactive?.Essay
-
   return (
     <SiteShell profile={profile} current="papers">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(paper) }} />
-      <article>
-        <PaperHeader paper={paper} contents={contents} figure={HeaderFigure ? <HeaderFigure /> : null} />
-        {Essay ? <Essay paper={paper} /> : <PaperBody paper={paper} />}
-        <PaperEndMatter paper={paper} credits={Credits ? <Credits /> : null} />
-      </article>
+      <PaperView paper={paper} />
     </SiteShell>
   )
 }

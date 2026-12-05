@@ -10,7 +10,7 @@ const TOO_LARGE = `The file is larger than ${MAX_NOTEBOOK_BYTES / 1024 / 1024} M
  * The host of the Blob store that this deployment writes to, or `null` when
  * the deployment has no Blob token. The store id is part of the token.
  */
-function blobHost() {
+export function blobHost() {
   if (process.env.STORAGE_VERCEL_BLOB_BASE_URL) return new URL(process.env.STORAGE_VERCEL_BLOB_BASE_URL).host
   const store = process.env.BLOB_READ_WRITE_TOKEN?.match(/^vercel_blob_rw_([a-z\d]+)_[a-z\d]+$/i)?.[1]
   return store ? `${store.toLowerCase()}.public.blob.vercel-storage.com` : null

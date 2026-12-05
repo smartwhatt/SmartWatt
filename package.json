@@ -9,7 +9,8 @@
     "start": "next start",
     "lint": "eslint",
     "generate:types": "node scripts/generate-types.mjs",
-    "cv:sync": "NODE_OPTIONS=--no-deprecation tsx scripts/sync-cv.ts"
+    "cv:sync": "NODE_OPTIONS=--no-deprecation tsx scripts/sync-cv.ts",
+    "paper": "tsx paper-kit/cli.ts"
   },
   "dependencies": {
     "@payloadcms/db-postgres": "^3.92.0",
@@ -17,7 +18,9 @@
     "@payloadcms/richtext-lexical": "^3.92.0",
     "@payloadcms/storage-vercel-blob": "3.92.0",
     "@payloadcms/ui": "^3.92.0",
+    "@vercel/blob": "^2.3.1",
     "dotenv": "^16.4.7",
+    "fflate": "^0.8.3",
     "graphql": "^16.11.0",
     "katex": "^0.19.1",
     "marked": "^18.4.0",

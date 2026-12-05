@@ -7,6 +7,7 @@ import { buildConfig } from 'payload'
 
 import { Education } from './collections/Education'
 import { Experience } from './collections/Experience'
+import { PaperBundles } from './collections/PaperBundles'
 import { PaperFiles } from './collections/PaperFiles'
 import { Papers } from './collections/Papers'
 import { Users } from './collections/Users'
@@ -27,7 +28,7 @@ export default buildConfig({
       titleSuffix: ' — SmartWatt',
     },
   },
-  collections: [Users, Work, Experience, Education, Papers, PaperFiles],
+  collections: [Users, Work, Experience, Education, Papers, PaperFiles, PaperBundles],
   globals: [Site],
   editor: lexicalEditor(),
   plugins: [
@@ -47,6 +48,8 @@ export default buildConfig({
         // The stored URL is the public Blob URL, so the site can read a notebook
         // at build time with a plain fetch.
         'paper-files': { disablePayloadAccessControl: true },
+        // The zip of an interactive page. The upload hook unpacks it to its own folder.
+        'paper-bundles': { disablePayloadAccessControl: true },
       },
     }),
     // This plugin wraps the upload route of the Blob plugin, so it comes second.

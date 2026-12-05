@@ -73,6 +73,7 @@ export interface Config {
     education: Education;
     papers: Paper;
     'paper-files': PaperFile;
+    'paper-bundles': PaperBundle;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -86,6 +87,7 @@ export interface Config {
     education: EducationSelect<false> | EducationSelect<true>;
     papers: PapersSelect<false> | PapersSelect<true>;
     'paper-files': PaperFilesSelect<false> | PaperFilesSelect<true>;
+    'paper-bundles': PaperBundlesSelect<false> | PaperBundlesSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -331,8 +333,9 @@ export interface Paper {
   acknowledgment?: string | null;
   bodyType: 'none' | 'interactive' | 'notebook' | 'article';
   /**
-   * The key of the page in code. Available: audio-grounding.
+   * The interactive page, made with `npm run paper -- build`. Select an older bundle to go back to it.
    */
+  bundle?: (number | null) | PaperBundle;
   interactiveKey?: string | null;
   /**
    * A Jupyter notebook (.ipynb). The site renders its text, code, and saved outputs.
@@ -366,6 +369,49 @@ export interface PaperFile {
    * Optional. A short name for this file, for your own reference.
    */
   label?: string | null;
+  prefix?: string | null;
+  _objectKey?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+}
+/**
+ * Interactive paper pages. Make a bundle with `npm run paper -- build`, then upload the zip here.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "paper-bundles".
+ */
+export interface PaperBundle {
+  id: number;
+  /**
+   * Optional. What changed in this version, for your own reference.
+   */
+  note?: string | null;
+  /**
+   * From the manifest.
+   */
+  name?: string | null;
+  fileCount?: number | null;
+  sha256?: string | null;
+  /**
+   * The folder of the unpacked files.
+   */
+  base?: string | null;
+  manifest?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   prefix?: string | null;
   _objectKey?: string | null;
   updatedAt: string;
@@ -425,6 +471,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'paper-files';
         value: number | PaperFile;
+      } | null)
+    | ({
+        relationTo: 'paper-bundles';
+        value: number | PaperBundle;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -600,6 +650,7 @@ export interface PapersSelect<T extends boolean = true> {
   bibtex?: T;
   acknowledgment?: T;
   bodyType?: T;
+  bundle?: T;
   interactiveKey?: T;
   notebook?: T;
   body?: T;
@@ -612,6 +663,29 @@ export interface PapersSelect<T extends boolean = true> {
  */
 export interface PaperFilesSelect<T extends boolean = true> {
   label?: T;
+  prefix?: T;
+  _objectKey?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "paper-bundles_select".
+ */
+export interface PaperBundlesSelect<T extends boolean = true> {
+  note?: T;
+  name?: T;
+  fileCount?: T;
+  sha256?: T;
+  base?: T;
+  manifest?: T;
   prefix?: T;
   _objectKey?: T;
   updatedAt?: T;
