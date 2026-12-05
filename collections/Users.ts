@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
-import { anyone, authenticated } from '../lib/access'
+import { anyone, authenticated, isBundleAuthor } from '../lib/access'
 
 export const Users: CollectionConfig = {
   slug: 'users',
@@ -12,8 +12,9 @@ export const Users: CollectionConfig = {
   access: {
     read: anyone,
     create: authenticated,
-    update: authenticated,
-    delete: authenticated,
+    // An editor must not be able to reset another account's credentials.
+    update: ({ req: { user } }) => (isBundleAuthor(user) ? true : user ? { id: { equals: user.id } } : false),
+    delete: ({ req: { user } }) => isBundleAuthor(user),
   },
   fields: [
     {

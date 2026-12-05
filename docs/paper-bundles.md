@@ -35,6 +35,8 @@ needs `DEV_SEED_TOKEN` in `.env.local`, and it works only in development.
 - A missing paper becomes a **draft** made from the `record.json` of the
   project.
 - A zip that the site already has is used again, not stored twice.
+- If publishing fails, Payload rolls back the database changes. Blob writes
+  are separate and can leave unused files behind.
 
 Look at the page at `/papers/<slug>` when the paper is published, or at
 `/dev/paper-preview/<slug>` when it is a draft. The preview route exists only
@@ -168,9 +170,10 @@ The checks below reduce the risk. They do not remove it.
   they stay public after a paper returns to draft. The folder name holds the
   hash of the zip, so nobody can guess the URL without the zip. Do not put
   confidential material in a bundle.
-- Only an account in `BUNDLE_EDITOR_EMAILS` (or the first account, when the
-  variable is empty) can upload, change, or delete a bundle. The list lives in
-  the environment, not in the CMS, so a content editor cannot grant it.
+- Set `BUNDLE_EDITOR_IDS` to the Payload user IDs you trust to deploy code. Only
+  those accounts can write bundles or manage other accounts in `/admin`. An
+  empty list grants neither permission. Give `DEV_SEED_TOKEN` only to people
+  you trust to publish bundles from the development server.
 
 A full separation needs a second origin: serve `/papers` on its own domain, so
 the admin cookie of this site does not reach it. That is a deployment change
@@ -239,9 +242,9 @@ npm run build
 - A browser upload goes to the Blob store before a Payload hook runs. Payload
   downloads the bytes of an image and of a file that has a MIME allow list, but
   not of another file. So the check of a paper file (`.pdf`, `.csv`, `.ipynb`)
-  can happen after the file is in the store. For a new record, a failed check
-  removes the record and its file. For a replaced file, the record stays and
-  the editor uploads a correct file.
+  can happen after the file is in the store. If a new file fails the content
+  check, Payload rejects its record and removes the file. If the storage read
+  fails, Payload rejects the record but does not delete the file.
 - `publish` normalizes the slug with the same rule as the CMS, so a second
   publish finds the paper that the first publish made.
 - A symlinked project directory works: the build uses the real path for both

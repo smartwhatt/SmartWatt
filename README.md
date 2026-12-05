@@ -46,9 +46,9 @@ muted moss accent. Content lives in Payload and is editable at `/admin`.
    - `BLOB_READ_WRITE_TOKEN`: the token of the Vercel Blob store for paper files. With no
      token, Payload stores uploads on disk in `./paper-files`. A paper bundle always needs
      the token.
-   - `BUNDLE_EDITOR_EMAILS`: optional. The accounts that may upload a paper bundle, separated
-     by commas. A bundle runs its own JavaScript beside `/admin`, so this is a deploy-level
-     permission. With no value, the first account of the database can upload.
+   - `BUNDLE_EDITOR_IDS`: the Payload user IDs that can upload bundles or manage other
+     user accounts. Separate IDs with commas. Copy the ID from the account URL in `/admin`.
+     With no value, the admin panel does not grant these permissions.
 
 4. Start the app.
 
@@ -248,6 +248,7 @@ Set these environment variables in the Vercel project:
 - `NEXT_PUBLIC_SITE_URL=https://smartwatt.me`
 - `PAYLOAD_PUSH=false`
 - `BLOB_READ_WRITE_TOKEN` (the Blob store `smartwatt-paper-files` sets it)
+- `BUNDLE_EDITOR_IDS` (the Payload user IDs that can write bundles or manage accounts)
 
 Pages use `revalidate = 60`, so an editor save appears within one minute. The seed route is
 disabled in production.

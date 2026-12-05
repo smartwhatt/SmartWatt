@@ -83,29 +83,14 @@ export const PaperFiles: CollectionConfig = {
         if (typeof name !== 'string') return doc
 
         const url: unknown = doc?.url
-        let bytes: Uint8Array | undefined
-        try {
-          bytes =
-            typeof url === 'string' && url
-              ? textFile(name)
-                ? await fetchStart(url, fullLimit(name))
-                : await fetchHead(url, 4096)
-              : undefined
-        } catch (error) {
-          // A storage or network fault is not a verdict on the file. The error
-          // rolls the write back, so the file record is not saved and a second
-          // upload is safe.
-          req.payload.logger.error({ err: error, msg: `Could not read back an uploaded file: ${name}` })
-          throw new APIError('The file could not be checked now. Try again, or read the server log.', 500)
-        }
-        if (!bytes) throw new APIError('The file could not be checked now. Try again.', 500)
+        if (typeof url !== 'string' || !url) throw new Error('The uploaded file has no Blob URL.')
 
         try {
+          const bytes = textFile(name) ? await fetchStart(url, fullLimit(name)) : await fetchHead(url, 4096)
           assertPaperFileContent(name, bytes)
         } catch (error) {
-          // The content is wrong. The error rolls the write back. For a new
-          // record, remove the stored object first; for a replaced file, the
-          // record keeps its previous file.
+          // Do not delete a Blob if the read failed instead of the content check.
+          if (!(error instanceof APIError && (error.status === 400 || error.status === 413))) throw error
           if (operation === 'create') {
             try {
               await req.payload.delete({ collection: 'paper-files', id: doc.id, req, depth: 0 })
@@ -113,7 +98,7 @@ export const PaperFiles: CollectionConfig = {
               req.payload.logger.error({ err: removeError, msg: `Could not remove an invalid file: ${name}` })
             }
           }
-          throw new APIError(error instanceof Error ? error.message : 'The file content does not agree with its name.', 400)
+          throw error
         }
 
         return doc

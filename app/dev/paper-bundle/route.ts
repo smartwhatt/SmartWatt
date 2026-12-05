@@ -1,5 +1,5 @@
 import { revalidatePath } from 'next/cache'
-import { APIError, getPayload, type Payload, type RequiredDataFromCollectionSlug } from 'payload'
+import { APIError, commitTransaction, createLocalReq, getPayload, initTransaction, killTransaction, type PayloadRequest, type RequiredDataFromCollectionSlug } from 'payload'
 
 import config from '@payload-config'
 import { BUNDLE_LIMITS } from '@/paper-kit/contract'
@@ -31,8 +31,6 @@ type Body = { bundle: File; slug: string; record?: Record<string, unknown> }
 
 /** The request has an error that the caller can fix. */
 class BadRequest extends Error {}
-/** The zip is not a bundle that the site can use. */
-class BadBundle extends Error {}
 
 /**
  * Check the form of the request.
@@ -107,25 +105,17 @@ function paperData(record: Record<string, unknown> | undefined, slug: string) {
 }
 
 /** The bundle with this zip, or a new one. The hash is the name of the folder. */
-async function uploadBundle(payload: Payload, file: File, note: string | undefined) {
-  const data = Buffer.from(await file.arrayBuffer())
+async function uploadBundle(req: PayloadRequest, filename: string, data: Buffer, opened: ReturnType<typeof openBundle>, note: string | undefined) {
+  const { payload } = req
+  const existing = await payload.find({ collection: 'paper-bundles', where: { sha256: { equals: opened.sha256 } }, limit: 1, depth: 0, req })
+  if (existing.docs[0]) return { doc: existing.docs[0], created: false }
 
-  // All checks come before the first write. The upload hook runs them again.
-  let opened
-  try {
-    opened = openBundle(data)
-  } catch (error) {
-    throw new BadBundle(error instanceof Error ? error.message : 'The bundle is not valid.')
-  }
-
-  const existing = await payload.find({ collection: 'paper-bundles', where: { sha256: { equals: opened.sha256 } }, limit: 1, depth: 0 })
-  if (existing.docs[0]) return { doc: existing.docs[0] as PaperBundle, created: false }
-
-  const doc = (await payload.create({
+  const doc = await payload.create({
     collection: 'paper-bundles',
-    data: { name: opened.manifest.name, note, sha256: opened.sha256, manifest: opened.manifest, base: '', fileCount: opened.files.size },
-    file: { data, mimetype: 'application/zip', name: file.name, size: data.byteLength },
-  })) as PaperBundle
+    data: { note },
+    file: { data, mimetype: 'application/zip', name: filename, size: data.byteLength },
+    req,
+  })
   return { doc, created: true }
 }
 
@@ -161,64 +151,50 @@ export async function POST(request: Request) {
     throw error
   }
 
+  const data = Buffer.from(await body.bundle.arrayBuffer())
+  let opened: ReturnType<typeof openBundle>
+  try {
+    opened = openBundle(data)
+  } catch (error) {
+    if (!(error instanceof Error)) throw error
+    return Response.json({ error: error.message }, { status: 400 })
+  }
+
   const payload = await getPayload({ config })
-  const found = await payload.find({ collection: 'papers', where: { slug: { equals: body.slug } }, limit: 1, depth: 0 })
-  let existing = found.docs[0]
-
-  // A record that Payload refuses must fail before the zip goes to the store.
-  // Create the draft now, without a bundle, and remove it if the upload fails.
-  let madeId: null | number = null
-  if (!existing) {
-    try {
-      const made = (await payload.create({
-        collection: 'papers',
-        data: paperData(body.record, body.slug) as RequiredDataFromCollectionSlug<'papers'>,
-      })) as Paper
-      existing = made
-      madeId = made.id as number
-    } catch (error) {
-      if (error instanceof BadRequest) return Response.json({ error: error.message }, { status: 400 })
-      if (error instanceof APIError && typeof error.status === 'number' && error.status < 500) {
-        return Response.json({ error: error.message }, { status: 400 })
-      }
-      console.error('The draft paper record could not be made.', error)
-      return Response.json({ error: 'The draft paper record could not be made. The server log has the details.' }, { status: 500 })
-    }
-  }
-
-  let bundle: { doc: PaperBundle; created: boolean }
-  try {
-    bundle = await uploadBundle(payload, body.bundle, request.headers.get('x-bundle-note') ?? undefined)
-  } catch (error) {
-    if (madeId !== null) {
-      // The draft exists only for this request, so remove it with the records
-      // that its bundle would have had.
-      try {
-        await payload.delete({ collection: 'papers', id: madeId, depth: 0 })
-      } catch (cleanup) {
-        console.error('The empty draft could not be removed.', cleanup)
-      }
-    }
-    if (error instanceof BadBundle) return Response.json({ error: error.message }, { status: 400 })
-    // A Blob write or a database fault is not the fault of the bundle.
-    console.error('The paper bundle could not be stored.', error)
-    return Response.json({ error: 'The bundle could not be stored. The server log has the details.' }, { status: 500 })
-  }
-
+  const req = await createLocalReq({}, payload)
   let paper: Paper
-  const created = madeId !== null
+  let bundle: { doc: PaperBundle; created: boolean }
+  let created: boolean
   try {
-    paper = (await payload.update({
+    if (!(await initTransaction(req))) throw new Error('Could not start the paper publication transaction.')
+    const found = await payload.find({ collection: 'papers', where: { slug: { equals: body.slug } }, limit: 1, depth: 0, req })
+    const existing = found.docs[0]
+    created = !existing
+
+    // Let Payload validate a new draft before any write to Blob. Roll back
+    // the draft and bundle records together if upload or attachment fails.
+    const draft = existing ?? await payload.create({
       collection: 'papers',
-      id: existing.id,
+      data: paperData(body.record, body.slug) as RequiredDataFromCollectionSlug<'papers'>,
+      depth: 0,
+      req,
+    })
+    bundle = await uploadBundle(req, body.bundle.name, data, opened, request.headers.get('x-bundle-note') ?? undefined)
+    paper = await payload.update({
+      collection: 'papers',
+      id: draft.id,
       data: { bodyType: 'interactive', bundle: bundle.doc.id },
-    })) as Paper
+      depth: 0,
+      req,
+    })
+    await commitTransaction(req)
   } catch (error) {
-    if (error instanceof APIError && typeof error.status === 'number' && error.status < 500) {
-      return Response.json({ error: error.message }, { status: 400 })
+    await killTransaction(req)
+    if (error instanceof BadRequest || (error instanceof APIError && error.status < 500)) {
+      return Response.json({ error: error.message }, { status: error instanceof BadRequest ? 400 : error.status })
     }
-    console.error('The paper record could not be saved.', error)
-    return Response.json({ error: 'The paper record could not be saved. The server log has the details.' }, { status: 500 })
+    console.error('The paper bundle could not be published.', error)
+    return Response.json({ error: 'The paper bundle could not be published. See the server log.' }, { status: 500 })
   }
 
   revalidatePath(`/papers/${paper.slug}`)

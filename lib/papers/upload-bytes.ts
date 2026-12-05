@@ -1,6 +1,8 @@
-import { open, readFile, stat } from 'node:fs/promises'
+import { open } from 'node:fs/promises'
 
 import { APIError } from 'payload'
+
+import { blobHost } from './files'
 
 /** The message for a file above the limit of its collection. */
 function tooLarge(maxBytes: number) {
@@ -14,23 +16,35 @@ function tooLarge(maxBytes: number) {
  * file and leaves `file.data` empty. The local API (`payload.create` with a
  * `file` object) puts the bytes in `data`. Read the temp file when it is there.
  *
- * A `maxBytes` limit is checked on the file size before the read, so a large
- * file cannot fill the memory first.
+ * Check the size before allocating a buffer. Read at most one extra byte to
+ * reject a file that grows during the read.
  */
 export async function uploadBytes(
-  file: { data?: Uint8Array | null; tempFilePath?: string } | null | undefined,
-  maxBytes?: number,
+  file: { data?: Uint8Array | null; tempFilePath?: string },
+  maxBytes: number,
 ) {
-  if (file?.data && file.data.byteLength > 0) {
-    if (maxBytes && file.data.byteLength > maxBytes) throw new APIError(tooLarge(maxBytes), 400)
+  if (file.data?.byteLength) {
+    if (file.data.byteLength > maxBytes) throw new APIError(tooLarge(maxBytes), 413)
     return file.data
   }
-  if (file?.tempFilePath) {
-    const info = await stat(file.tempFilePath)
-    if (maxBytes && info.size > maxBytes) throw new APIError(tooLarge(maxBytes), 400)
-    return readFile(file.tempFilePath)
+  if (!file.tempFilePath) return null
+
+  const handle = await open(file.tempFilePath, 'r')
+  try {
+    const { size } = await handle.stat()
+    if (size > maxBytes) throw new APIError(tooLarge(maxBytes), 413)
+    const bytes = Buffer.alloc(size + 1)
+    let offset = 0
+    while (offset < bytes.length) {
+      const { bytesRead } = await handle.read(bytes, offset, bytes.length - offset, offset)
+      if (!bytesRead) break
+      offset += bytesRead
+    }
+    if (offset !== size) throw new Error('The upload changed during the read.')
+    return bytes.subarray(0, offset)
+  } finally {
+    await handle.close()
   }
-  return null
 }
 
 /**
@@ -54,7 +68,11 @@ export async function uploadHead(file: { data?: Uint8Array | null; tempFilePath?
 
 /** Read at most `cap` bytes of an address. A longer file gives its first bytes. */
 async function readStream(url: string, cap: number, allowLonger: boolean) {
-  const response = await fetch(url)
+  const address = new URL(url)
+  if (address.protocol !== 'https:' || address.host !== blobHost()) {
+    throw new Error('The upload is not in the configured Blob store.')
+  }
+  const response = await fetch(address, { redirect: 'error' })
   if (!response.ok || !response.body) throw new Error(`Could not read the stored file (${response.status}).`)
 
   const reader = response.body.getReader()
@@ -67,7 +85,7 @@ async function readStream(url: string, cap: number, allowLonger: boolean) {
 
       const room = cap - size
       if (value.byteLength > room) {
-        if (!allowLonger) throw new Error(`The stored file is larger than ${Math.round(cap / 1024 / 1024)} MB, so the check cannot read all of it.`)
+        if (!allowLonger) throw new APIError(tooLarge(cap), 413)
         if (room > 0) chunks.push(value.subarray(0, room))
         size = cap
         break
