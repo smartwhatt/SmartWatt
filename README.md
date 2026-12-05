@@ -102,6 +102,15 @@ A notebook renders on the server: Markdown, math (KaTeX), code (Shiki), images, 
 text, and tracebacks. The page runs no code from the notebook. Cell tags `remove-cell`,
 `remove-input`, and `remove-output` hide parts of a cell. The size limit is 8 MB.
 
+The CMS checks each file two times. It checks the file extension before the browser gets an
+upload token, and it checks the bytes of the file before it saves the record. A file that is
+not a valid notebook, or a notebook above 8 MB, does not upload. A published notebook paper
+must have a notebook file.
+
+Only a signed-in editor can read a draft through the Payload API. A fault in the database
+does not show as an empty list or a 404 page: the paper routes fail, and Next.js keeps the
+last good page.
+
 ### Add an interactive page
 
 1. Make a folder in `components/papers/interactive/<key>/` with an `index.ts` that exports
@@ -132,12 +141,25 @@ RANGSITRA_SRC=/path/to/rangsitra-whisper/src uv run --python 3.12 scripts/papers
 `score` downloads FLEURS (about 830 MB) and scores the candidates. `export` reads
 `picks.json` and writes the audio, the log-Mel images, and `clips.json`.
 
+`score` records the scorer commit and the dataset revision with the scores. `export` stops
+when those inputs changed. `export` writes to a staging directory first, so the current
+assets stay until the full export succeeds. A cache from before this record needs
+`--allow-old-cache`.
+
 ### Seed route
 
 `POST /dev/seed-papers` creates the Audio Grounding record and copies each publication row
 of "Selected work" to a draft paper. It uses the header `x-seed-token` and works only in
-development. The JSON body can give local paths: `{"pdf": "…", "slides": "…"}`.
-With `"update": true`, it writes the text of the seed file to the existing record again.
+development.
+
+- The route reads files only from the seed directory: `.tmp/seed-files`, or the directory in
+  `DEV_SEED_FILE_DIR`. Copy the PDF files there first.
+- The JSON body names files in that directory: `{"pdf": "paper.pdf", "slides": "slides.pdf"}`.
+  Each file must be a real PDF.
+- A request with an error changes nothing. The route answers with status 400.
+- On an existing record, the route adds only the files that the record does not have.
+- With `"update": true`, it also writes the text fields of the seed file again. It does not
+  change the status, the slug, the order, or the "featured" switch.
 
 ### Home page
 
