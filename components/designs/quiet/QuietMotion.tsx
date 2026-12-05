@@ -51,6 +51,8 @@ export default function QuietMotion() {
     // One soft ring per press, like a drop on the surface of tea.
     const ripple = (event: PointerEvent) => {
       if (event.button !== 0) return
+      // A figure with its own press feedback sets data-no-ripple.
+      if (event.target instanceof Element && event.target.closest('[data-no-ripple]')) return
 
       const ring = document.createElement('span')
       const size = 150

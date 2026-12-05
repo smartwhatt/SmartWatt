@@ -1,25 +1,7 @@
 import type { Metadata } from 'next'
-import { Instrument_Sans, Source_Serif_4 } from 'next/font/google'
-
+import { fontVariables } from '@/app/fonts'
 import { getSiteData } from '@/lib/site-data'
 import './globals.css'
-
-const sourceSerif = Source_Serif_4({
-  subsets: ['latin'],
-  weight: ['300', '400', '500', '600'],
-  style: ['normal', 'italic'],
-  variable: '--font-source-serif',
-  display: 'swap',
-})
-
-const instrumentSans = Instrument_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
-  variable: '--font-instrument',
-  display: 'swap',
-})
-
-const fontVariables = `${sourceSerif.variable} ${instrumentSans.variable}`
 
 const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.smartwatt.me'
 

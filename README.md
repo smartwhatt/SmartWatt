@@ -35,11 +35,20 @@ muted moss accent. Content lives in Payload and is editable at `/admin`.
 
 3. Fill these values in `.env.local`:
 
-   - `DATABASE_URL`: Postgres connection string. For Supabase, use the session pooler URL.
+   - `DATABASE_URL`: Postgres connection string. For Supabase, use a pooler URL
+     (`…pooler.supabase.com`). The direct host (`db.<ref>.supabase.co`) needs IPv6. The
+     session pooler (port 5432) allows 15 connections, and a dev server can pass that limit
+     after a reload. The transaction pooler (port 6543) does not have that problem.
    - `PAYLOAD_SECRET`: run `openssl rand -hex 32`.
    - `PAYLOAD_PUSH=true` for local schema changes.
    - `NEXT_PUBLIC_SITE_URL=http://localhost:3000`.
    - `DEV_SEED_TOKEN`: any random string. It protects the local content sync route.
+   - `BLOB_READ_WRITE_TOKEN`: the token of the Vercel Blob store for paper files. With no
+     token, Payload stores uploads on disk in `./paper-files`. A paper bundle always needs
+     the token.
+   - `BUNDLE_EDITOR_IDS`: the Payload user IDs that can upload bundles or manage other
+     user accounts. Separate IDs with commas. Copy the ID from the account URL in `/admin`.
+     With no value, the admin panel does not grant these permissions.
 
 4. Start the app.
 
@@ -61,10 +70,83 @@ Payload uses the `payload` Postgres schema. It does not touch the old `public` t
 - Collection **Work**: papers, systems, research, projects.
 - Collection **Experience**: appointments, research, teaching.
 - Collection **Education**: schools and honours.
+- Collection **Papers**: one record for each paper. See [Papers](#papers).
+- Collection **Paper files**: uploads for papers (PDF, slides, notebooks, figures, audio).
+- Collection **Paper bundles**: the zip of an interactive paper page. See [Paper bundles](docs/paper-bundles.md).
 - Collection **Users**: admin login.
 
 `sourceId` on Work, Experience, and Education makes content sync idempotent. Do not edit it
 by hand.
+
+## Papers
+
+`/papers` lists every published paper. `/papers/<slug>` is the page of one paper. Each page
+has the header, the abstract, the files, and a BibTeX entry. The page also gives Google
+Scholar its `citation_*` tags and a share image.
+
+### Add a paper
+
+1. Open `/admin` and select **Papers**, then **Create new**.
+2. Fill the **Paper** tab and the **Authors** tab. Put one affiliation on each line.
+3. On **Files and links**, upload the PDF. Add slides or other files as links.
+4. On **Body**, keep **Body type** as `None` for a plain paper.
+5. Set **Status** to `Published` and save.
+
+The page shows within one minute. No deploy is necessary. A draft gives a 404 page.
+
+### Body types
+
+| Body type     | What you supply                              | Code change   |
+| ------------- | -------------------------------------------- | ------------- |
+| `None`        | Nothing. The abstract is the body.           | No            |
+| `Article`     | Rich text in the CMS.                        | No            |
+| `Notebook`    | A Jupyter notebook (`.ipynb`, nbformat 4).   | No            |
+| `Interactive` | A bundle made with the kit (a zip file).     | No            |
+
+A notebook renders on the server: Markdown, math (KaTeX), code (Shiki), images, tables,
+text, and tracebacks. The page runs no code from the notebook. Cell tags `remove-cell`,
+`remove-input`, and `remove-output` hide parts of a cell. The size limit is 8 MB.
+
+The CMS checks each file two times. It checks the file extension before the browser gets an
+upload token, and it checks the bytes of the file before it saves the record. A file that is
+not a valid notebook, or a notebook above 8 MB, does not upload. A published notebook paper
+must have a notebook file.
+
+Only a signed-in editor can read a draft through the Payload API. A fault in the database
+does not show as an empty list or a 404 page: the paper routes fail, and Next.js keeps the
+last good page.
+
+### Add an interactive paper
+
+The page of an interactive paper is not code in this repository. It is a small React
+project in its own folder that builds to one zip. Payload stores the zip, and the site
+renders its HTML, stylesheet, and script. Read [Paper bundles](docs/paper-bundles.md) for
+the format, the API of the kit, and the safety rules.
+
+```bash
+npm run paper -- new ../smartwatt-paper-pages/<name> --name <name>
+npm run paper -- build ../smartwatt-paper-pages/<name>
+npm run paper -- publish ../smartwatt-paper-pages/<name>
+```
+
+`publish` builds the project, checks the zip, and sends it to `/dev/paper-bundle`. The
+route works only in development, and it needs `DEV_SEED_TOKEN` in `.env.local`. An
+existing paper gets the new bundle; a new slug becomes a draft made from the
+`record.json` of the project.
+
+Look at a published paper at `/papers/<slug>`. Look at a draft at
+`/dev/paper-preview/<slug>` while the dev server runs and you are signed in to
+`/admin`, or set the paper to **Published**.
+
+The starter template, the build, and the checks are in
+[`paper-kit/`](paper-kit). The agent skill for this work is
+[`.claude/skills/paper-page/SKILL.md`](.claude/skills/paper-page/SKILL.md).
+
+### Home page
+
+A publication row in "Selected work" links to the paper page when the titles match, or when
+**CV source ID** on the paper equals the `sourceId` of the row. A featured paper with no row
+joins the top of the list. The CV sync does not change papers.
 
 ## Sync from cv-resume
 
@@ -89,6 +171,21 @@ The route returns 404 in production.
 
 The homepage is `components/designs/quiet/Quiet.tsx`. Indexing is enabled. The admin and
 `/dev/seed` routes stay excluded in `public/robots.txt`.
+
+### 404 and error pages
+
+One component, `components/site/StatusPage.tsx`, draws both pages. It reads no CMS data, so it
+also works when the database does not answer.
+
+| File | When it shows |
+|---|---|
+| `app/(site)/not-found.tsx` | A page calls `notFound()`, for example a paper slug that does not exist. |
+| `app/global-not-found.tsx` | No route matches the address. This file needs `experimental.globalNotFound` in `next.config.mjs`, because the app has two root layouts. |
+| `app/(site)/error.tsx` | A page throws an error on the server or in the browser. |
+| `app/global-error.tsx` | The root layout throws an error. |
+
+To see the error page in development, add a page that throws an error. Delete that page
+before you commit.
 
 ## Motion
 
@@ -123,6 +220,7 @@ keeps it.
 | `npm run lint`          | ESLint                                                    |
 | `npm run generate:types`| Regenerate `payload-types.ts` from the Payload config     |
 | `npm run cv:sync`       | Sync content from the cv-resume repository                |
+| `node scripts/preview-push.mjs` | Print the schema changes that a push would make   |
 
 ## Database changes
 
@@ -134,6 +232,11 @@ For schema changes, run the dev server with `PAYLOAD_PUSH=true` against the targ
 then deploy. For a controlled migration workflow, run the Payload CLI from a Node 24
 environment.
 
+To see a schema change before it reaches the database, run `node scripts/preview-push.mjs`.
+It prints each statement and changes nothing. With `--apply`, it runs only the statements
+that add a type, a table, a column, a constraint, or an index. It stops when a statement
+can remove data.
+
 Production must set `PAYLOAD_PUSH=false`. The tables already exist.
 
 ## Deploy to Vercel
@@ -144,13 +247,16 @@ Set these environment variables in the Vercel project:
 - `PAYLOAD_SECRET`
 - `NEXT_PUBLIC_SITE_URL=https://smartwatt.me`
 - `PAYLOAD_PUSH=false`
+- `BLOB_READ_WRITE_TOKEN` (the Blob store `smartwatt-paper-files` sets it)
+- `BUNDLE_EDITOR_IDS` (the Payload user IDs that can write bundles or manage accounts)
 
 Pages use `revalidate = 60`, so an editor save appears within one minute. The seed route is
 disabled in production.
 
 ## Known limits
 
-- No file uploads. The portrait is `public/img/profile.png`; work items can use URL fields.
+- Only papers have file uploads. The portrait is `public/img/profile.png`; work items can
+  use URL fields.
 - The admin import map is generated by `next dev`. Custom admin components would need a
   manual `importMap.js` update until the CLI issue is resolved.
 - Preview routes are excluded from search engines.

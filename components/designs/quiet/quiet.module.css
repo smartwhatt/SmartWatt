@@ -940,3 +940,25 @@
     opacity: 0.3;
   }
 }
+
+/* The "All papers" link under Selected work. */
+.arrowRight {
+  display: inline-block;
+  transition: transform 160ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .links a:hover .arrowRight {
+    transform: translateX(2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arrowRight {
+    transition: none;
+  }
+
+  .links a:hover .arrowRight {
+    transform: none;
+  }
+}

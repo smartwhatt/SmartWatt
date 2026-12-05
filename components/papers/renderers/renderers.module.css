@@ -1,0 +1,157 @@
+/*
+ * Text that comes from the CMS or from a notebook as HTML. The elements carry
+ * no class names, so the rules select elements inside one local class.
+ */
+
+.rich {
+  max-width: 68ch;
+  font-size: 16.5px;
+  line-height: 1.8;
+}
+
+.rich > :first-child {
+  margin-top: 0;
+}
+
+.rich > :last-child {
+  margin-bottom: 0;
+}
+
+.rich p,
+.rich ul,
+.rich ol,
+.rich blockquote,
+.rich table,
+.rich pre {
+  margin: 0 0 18px;
+  text-wrap: pretty;
+}
+
+.rich h1,
+.rich h2,
+.rich h3,
+.rich h4 {
+  margin: 34px 0 12px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.rich h1 {
+  font-size: 1.5rem;
+}
+
+.rich h2 {
+  font-size: 1.3rem;
+}
+
+.rich h3 {
+  font-size: 1.12rem;
+}
+
+.rich h4 {
+  font-family: var(--font-instrument), system-ui, sans-serif;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.rich a {
+  border-bottom: 1px solid var(--rule);
+  transition: color 160ms ease, border-color 160ms ease;
+}
+
+.rich a:hover {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.rich em {
+  font-style: italic;
+}
+
+.rich strong {
+  font-weight: 600;
+}
+
+.rich ul,
+.rich ol {
+  padding-left: 1.3em;
+}
+
+.rich li + li {
+  margin-top: 6px;
+}
+
+.rich li::marker {
+  color: var(--soft);
+}
+
+.rich blockquote {
+  padding-left: 18px;
+  border-left: 1px solid var(--accent);
+  color: var(--muted);
+  font-style: italic;
+}
+
+.rich hr {
+  margin: 30px 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.rich img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.rich code {
+  font-family: var(--font-source-code), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.86em;
+}
+
+.rich :not(pre) > code {
+  padding-bottom: 1px;
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+.rich pre {
+  padding: 14px 0 14px 18px;
+  border-left: 1px solid var(--rule);
+  overflow-x: auto;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.rich table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-instrument), system-ui, sans-serif;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+.rich th,
+.rich td {
+  padding: 7px 14px 7px 0;
+  border-bottom: 1px solid var(--rule-soft);
+  text-align: left;
+  vertical-align: top;
+}
+
+.rich th {
+  font-weight: 500;
+  color: var(--muted);
+  border-bottom-color: var(--rule);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rich a {
+    transition: none;
+  }
+}

@@ -2,6 +2,17 @@
   color-scheme: light;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+
+  /* Quiet tokens. The home page sets the same values on its own root, so these
+     change nothing there. Pages outside the home page read them from here. */
+  --paper: #f8f7f3;
+  --ink: #1c1c18;
+  --muted: #6b6961;
+  --soft: #918e85;
+  --rule: #dedbd2;
+  --rule-soft: #eceae2;
+  --accent: #5c6a55;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 *,

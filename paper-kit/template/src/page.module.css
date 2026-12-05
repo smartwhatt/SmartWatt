@@ -1,0 +1,21 @@
+/*
+ * Use the colour tokens of the site: --paper, --ink, --muted, --soft, --rule,
+ * --rule-soft, --accent. Use its fonts: --font-source-serif, --font-instrument,
+ * --font-source-code.
+ */
+
+.page {
+  --stem: 1.3px;
+}
+
+.figure {
+  margin: 34px 0 0;
+}
+
+.value {
+  margin: 16px 0 0;
+  font-family: var(--font-instrument), system-ui, sans-serif;
+  font-size: 32px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}

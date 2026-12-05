@@ -38,6 +38,9 @@ yarn-error.log*
 .playwright-mcp/
 .tmp/
 
+# local uploads when no Blob token is set
+/paper-files/
+
 # vercel
 .vercel
 

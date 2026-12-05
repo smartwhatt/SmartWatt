@@ -1,0 +1,409 @@
+/*
+ * The 404 page and the error page. The tea cup is the one ornament of the
+ * site. On these pages the cup is gone (404) or on its side (500), and each
+ * zero is the ring that a cup leaves on paper.
+ *
+ * The file sets its own colours, because the error page can render when the
+ * site styles did not load.
+ */
+
+.root {
+  --paper: #f8f7f3;
+  --ink: #1c1c18;
+  --muted: #6b6961;
+  --soft: #918e85;
+  --rule: #dedbd2;
+  --rule-soft: #eceae2;
+  --accent: #5c6a55;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-source-serif), Georgia, serif;
+  font-size: 17px;
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+.root ::selection {
+  background: var(--accent);
+  color: var(--paper);
+}
+
+.root a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* ── header and footer ──────────────────────────────────────────────── */
+
+.header {
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+.headerInner {
+  width: min(1080px, 100%);
+  margin: 0 auto;
+  padding: 0 40px;
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 32px;
+}
+
+.brand {
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0.005em;
+  white-space: nowrap;
+}
+
+.nav {
+  margin-left: auto;
+  display: flex;
+  gap: 22px;
+  font-family: var(--font-instrument), system-ui, sans-serif;
+  font-size: 12px;
+  letter-spacing: 0.01em;
+  color: var(--muted);
+}
+
+.nav a {
+  padding: 2px 0;
+  border-bottom: 1px solid transparent;
+  transition: color 160ms ease, border-color 160ms ease;
+}
+
+.footer {
+  width: min(1080px, 100%);
+  margin: 0 auto;
+  padding: 18px 40px 36px;
+  border-top: 1px solid var(--rule);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  font-family: var(--font-instrument), system-ui, sans-serif;
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+
+/* ── body ───────────────────────────────────────────────────────────── */
+
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: min(1080px, 100%);
+  margin: 0 auto;
+  padding: 56px 40px 88px;
+}
+
+.main > * {
+  margin: 0;
+  animation: enter 650ms var(--ease-out) both;
+}
+
+.main > :nth-child(2) {
+  animation-delay: 90ms;
+}
+
+.main > :nth-child(3) {
+  animation-delay: 150ms;
+}
+
+.main > :nth-child(4) {
+  animation-delay: 210ms;
+}
+
+.main > :nth-child(n + 5) {
+  animation-delay: 270ms;
+}
+
+.numerals {
+  display: flex;
+  align-items: center;
+  gap: 0.07em;
+  margin-left: -0.035em;
+  font-size: clamp(108px, 17vw, 188px);
+  font-weight: 300;
+  font-variant-numeric: lining-nums;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  user-select: none;
+}
+
+.ring,
+.spill {
+  display: block;
+  flex: none;
+  /* The ring fills 82% of its box, so the box is larger than a digit. */
+  height: 0.84em;
+  margin: 0.03em -0.045em 0;
+  overflow: visible;
+  fill: none;
+  stroke: var(--accent);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ring {
+  width: 0.84em;
+}
+
+.spill {
+  width: 1.68em;
+}
+
+.ring *,
+.spill * {
+  vector-effect: non-scaling-stroke;
+}
+
+.ringOuter {
+  stroke-width: 2.2;
+  opacity: 0.78;
+  animation: draw 1100ms var(--ease-out) 260ms both;
+}
+
+.ringInner {
+  stroke-width: 1;
+  opacity: 0.42;
+  animation: draw 900ms var(--ease-out) 520ms both;
+}
+
+.trail {
+  /* A fade, not a dash draw: a dash on a path does not keep its length with a non-scaling stroke. */
+  stroke-width: 1.6;
+  opacity: 0.7;
+  animation: appear 600ms ease 1000ms both;
+}
+
+.drop {
+  fill: var(--accent);
+  stroke: none;
+  opacity: 0.55;
+  animation: appear 500ms ease 1200ms both;
+}
+
+.table {
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+
+.cup {
+  stroke: var(--ink);
+  stroke-width: 1.3;
+  animation: appear 500ms ease 300ms both;
+}
+
+.kicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 34px;
+  font-family: var(--font-instrument), system-ui, sans-serif;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.kicker b {
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.title {
+  margin-top: 14px;
+  max-width: 20ch;
+  font-size: clamp(2rem, 4.2vw, 2.9rem);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.14;
+  text-wrap: balance;
+}
+
+.title em {
+  font-style: italic;
+  color: var(--accent);
+}
+
+.text {
+  margin-top: 18px;
+  max-width: 46ch;
+  font-size: 17px;
+  line-height: 1.7;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 26px;
+  margin-top: 30px;
+  font-family: var(--font-instrument), system-ui, sans-serif;
+  font-size: 12.5px;
+  letter-spacing: 0.01em;
+}
+
+.links a,
+.links button {
+  position: relative;
+  margin: 0;
+  padding: 0 0 2px;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition:
+    color 160ms ease,
+    border-color 160ms ease,
+    transform 160ms var(--ease-out);
+}
+
+.links button {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.links button:active {
+  transform: scale(0.97);
+}
+
+.links a:focus-visible,
+.links button:focus-visible,
+.nav a:focus-visible,
+.brand:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.links span {
+  display: inline-block;
+  transition: transform 160ms var(--ease-out);
+}
+
+.reference {
+  margin-top: 26px;
+  font-family: var(--font-instrument), system-ui, sans-serif;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--soft);
+  user-select: all;
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nav a:hover {
+    color: var(--ink);
+    border-bottom-color: var(--rule);
+  }
+
+  .links a:hover,
+  .links button:hover {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  .links a:hover .arrowLeft {
+    transform: translateX(-2px);
+  }
+
+  .links a:hover .arrowRight {
+    transform: translateX(2px);
+  }
+
+  .links button:hover span {
+    transform: rotate(40deg);
+  }
+}
+
+@media (max-width: 720px) {
+  .headerInner {
+    min-height: 56px;
+    padding: 0 20px;
+    gap: 16px;
+  }
+
+  .brand {
+    font-size: 14.5px;
+  }
+
+  .nav {
+    gap: 16px;
+  }
+
+  .nav a:first-child {
+    display: none;
+  }
+
+  .main {
+    padding: 40px 20px 64px;
+  }
+
+  .numerals {
+    font-size: clamp(92px, 27vw, 128px);
+  }
+
+  .kicker {
+    margin-top: 26px;
+  }
+
+  .footer {
+    flex-direction: column;
+    padding: 16px 20px 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .main > *,
+  .ringOuter,
+  .ringInner,
+  .trail,
+  .drop,
+  .cup {
+    animation: none;
+  }
+
+  .links a,
+  .links button,
+  .links span,
+  .nav a {
+    transition: none;
+  }
+
+  .links button:active,
+  .links a:hover span,
+  .links button:hover span {
+    transform: none;
+  }
+}

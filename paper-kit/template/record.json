@@ -1,0 +1,11 @@
+{
+  "title": "The full title of the paper",
+  "displayTitle": "The full title of the [paper]",
+  "year": "2026",
+  "venue": "Short venue",
+  "venueFull": "The full name of the venue",
+  "summary": "One sentence that says what the paper finds.",
+  "abstract": "The abstract of the paper.",
+  "keywords": "keyword one, keyword two",
+  "authors": [{ "name": "Smart Wattanapornmongkol", "affiliations": "Your affiliation", "isMe": true, "corresponding": false }]
+}
