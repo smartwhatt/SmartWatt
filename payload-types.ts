@@ -333,10 +333,13 @@ export interface Paper {
   acknowledgment?: string | null;
   bodyType: 'none' | 'interactive' | 'notebook' | 'article';
   /**
-   * The interactive page, made with `npm run paper -- build`. Select an older bundle to go back to it.
+   * The page in papers/ for this paper. Use one of: audio-grounding. Leave empty when the page is an uploaded bundle.
+   */
+  interactiveKey?: string | null;
+  /**
+   * Optional. A page uploaded as a bundle, for a page that is not in papers/. Select an older bundle to go back to it.
    */
   bundle?: (number | null) | PaperBundle;
-  interactiveKey?: string | null;
   /**
    * A Jupyter notebook (.ipynb). The site renders its text, code, and saved outputs.
    */
@@ -650,8 +653,8 @@ export interface PapersSelect<T extends boolean = true> {
   bibtex?: T;
   acknowledgment?: T;
   bodyType?: T;
-  bundle?: T;
   interactiveKey?: T;
+  bundle?: T;
   notebook?: T;
   body?: T;
   updatedAt?: T;

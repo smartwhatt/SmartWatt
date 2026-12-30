@@ -1,3 +1,5 @@
+'use client'
+
 import { useRef } from 'react'
 
 import s from './switch.module.css'
