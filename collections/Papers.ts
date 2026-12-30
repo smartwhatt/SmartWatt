@@ -328,7 +328,7 @@ export const Papers: CollectionConfig = {
               validate: validateBundle,
               admin: {
                 condition: (data) => data?.bodyType === 'interactive',
-                description: 'Optional. A page uploaded as a bundle, for a page that is not in papers/. Select an older bundle to go back to it.',
+                description: 'Optional. A page uploaded as a bundle, for a page that is not in papers/. To go back to an older bundle, clear Interactive key and select it.',
               },
             },
             {

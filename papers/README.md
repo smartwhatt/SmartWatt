@@ -76,7 +76,7 @@ ends before the abstract.
    `'use client'` at the top of its file and render it from the body. Pass only
    JSON data as props. A figure that needs no interaction stays a server
    component.
-4. Put static files in `papers/<key>/assets/` and refer to them with
+4. Put clips and figures in `papers/<key>/assets/` and refer to them with
    `paperAsset('<key>', 'clips/one.m4a')` from `lib/papers/asset.ts` (see
    [`audio-grounding/src/asset.ts`](audio-grounding/src/asset.ts)).
 5. Add the key to `lib/papers/repo-keys.ts` and its dynamic import to

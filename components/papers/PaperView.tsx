@@ -26,7 +26,9 @@ export default async function PaperView({ paper }: { paper: Paper }) {
   const key = paper.interactiveKey
   const repo = paper.bodyType === 'interactive' && key ? await loadRepoPaper(key) : null
   if (paper.bodyType === 'interactive' && key && !repo) {
-    throw new Error(`The interactive page "${key}" is not in this build. Add papers/${key}/ or clear the interactive key to use a bundle.`)
+    throw new Error(
+      `The interactive page "${key}" is not in this build. Add papers/${key}/ and register it in lib/papers/repo-keys.ts and lib/papers/repo.ts, or clear the interactive key to use a bundle.`,
+    )
   }
   const bundle = !repo && paper.bodyType === 'interactive' && paper.bundle ? await loadBundle(paper.bundle) : null
 

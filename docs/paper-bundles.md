@@ -45,8 +45,9 @@ Look at the page at `/papers/<slug>` when the paper is published, or at
 `/dev/paper-preview/<slug>` when it is a draft. The preview route exists only
 in development, and it asks for a signed-in editor: sign in at `/admin` first.
 
-To go back to an older bundle, open the paper in `/admin`, select the older
-bundle on the **Body** tab, and save.
+To go back to an older bundle, open the paper in `/admin`, clear the
+**Interactive key** on the **Body** tab, select the older bundle, and save. A
+non-empty key always selects the in-repo page.
 
 ## The project
 

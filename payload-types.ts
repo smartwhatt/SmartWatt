@@ -337,7 +337,7 @@ export interface Paper {
    */
   interactiveKey?: string | null;
   /**
-   * Optional. A page uploaded as a bundle, for a page that is not in papers/. Select an older bundle to go back to it.
+   * Optional. A page uploaded as a bundle, for a page that is not in papers/. To go back to an older bundle, clear Interactive key and select it.
    */
   bundle?: (number | null) | PaperBundle;
   /**
