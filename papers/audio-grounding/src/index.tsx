@@ -13,7 +13,6 @@ import HeaderFigure from './HeaderFigure'
  * the swap figure and the results plot. The rest is static HTML.
  */
 const page: RepoPaper = {
-  name: 'audio-grounding',
   contents: [
     { id: 'swap', label: 'Swap the audio' },
     { id: 'scores', label: 'The scores' },

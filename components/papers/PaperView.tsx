@@ -20,7 +20,14 @@ const END: ContentsItem[] = [
  * Next.js keeps the last good page and does not show an empty body.
  */
 export default async function PaperView({ paper }: { paper: Paper }) {
-  const repo = paper.bodyType === 'interactive' ? await loadRepoPaper(paper.interactiveKey || paper.slug) : null
+  // The CMS key selects an in-repo page. Without a key, an interactive paper
+  // uses its uploaded bundle. Do not fall back to the slug: an editor who
+  // clears the key to return to a bundle must get the bundle.
+  const key = paper.interactiveKey
+  const repo = paper.bodyType === 'interactive' && key ? await loadRepoPaper(key) : null
+  if (paper.bodyType === 'interactive' && key && !repo) {
+    throw new Error(`The interactive page "${key}" is not in this build. Add papers/${key}/ or clear the interactive key to use a bundle.`)
+  }
   const bundle = !repo && paper.bodyType === 'interactive' && paper.bundle ? await loadBundle(paper.bundle) : null
 
   const contents: ContentsItem[] = repo

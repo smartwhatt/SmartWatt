@@ -23,8 +23,9 @@ built by Next.js with the site. Do not put a paper's page code in
 `components/papers/` or load it from an external project.
 
 - Read [`papers/README.md`](papers/README.md) before you add or change a paper
-  page. The page module is `papers/<key>/src/index.tsx`; static files go in
-  `papers/<key>/assets/`.
+  page. The page module is `papers/<key>/src/index.tsx`; clips and figures go
+  in `papers/<key>/assets/` (fonts may stay in `src/fonts/` next to the
+  `@font-face` CSS).
 - Register a new page in `lib/papers/repo-keys.ts` and `lib/papers/repo.ts`.
 - The CMS paper record uses `bodyType: interactive` and `interactiveKey: <key>`.
 - `npm run dev` and `npm run build` copy `papers/*/assets` to

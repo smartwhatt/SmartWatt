@@ -12,14 +12,18 @@ import type { RepoPaperKey } from './repo-keys'
  * with the site, so there is no upload and no bundle.
  */
 export type RepoPaper = {
-  name: string
   contents: ContentsItem[]
   Body: ComponentType
   Header?: ComponentType
   Credits?: ComponentType
 }
 
-/** Each entry loads its page on demand. A paper page that does not use an entry does not load its code. */
+/**
+ * Each entry loads its page module on demand on the server. The other page
+ * modules are not rendered. Next can still group the client components and CSS
+ * of every in-repo page into the shared `/papers/[slug]` route chunk, so a
+ * plain paper page can download another paper's client code and styles.
+ */
 const PAGES: Record<RepoPaperKey, () => Promise<{ default: RepoPaper }>> = {
   'audio-grounding': () => import('@/papers/audio-grounding/src/index'),
 }

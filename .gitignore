@@ -44,6 +44,11 @@ yarn-error.log*
 # generated from papers/<name>/assets by npm run papers:assets
 /public/papers/
 
+# local caches and exports of papers/<name>/scripts
+/papers/*/.work/
+/papers/*/dist/
+/papers/**/__pycache__/
+
 # vercel
 .vercel
 

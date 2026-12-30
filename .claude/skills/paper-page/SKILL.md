@@ -24,7 +24,6 @@ Work from the repository root. Read the paper's `papers/<key>/README.md` and
 
    ```tsx
    const page: RepoPaper = {
-     name: 'my-paper',
      contents: [{ id: 'idea', label: 'The idea' }],
      Body,
    }
@@ -68,6 +67,11 @@ Work from the repository root. Read the paper's `papers/<key>/README.md` and
    and 375 px, with reduced motion, and use each interactive control. Then run
    `npx tsc --noEmit`, `npm run lint`, and `npm run build`.
 
+8. **Check the contract before a commit.** Each `id` in `contents` must be an
+   `id` in the page body, and each asset path named in the data must exist
+   under `papers/<key>/assets/`. The in-repo path does not run the bundle
+   build's checks, so check both by hand or with the browser.
+
 ## Traps
 
 - `public/papers/` is generated from `papers/*/assets/`. Edit the source
@@ -76,6 +80,15 @@ Work from the repository root. Read the paper's `papers/<key>/README.md` and
 - Adding `papers/<key>/` without a registry entry does nothing. Adding a key
   without a folder breaks the build.
 - `interactiveKey` is validated against `REPO_PAPER_KEYS` when an editor saves.
+  A non-empty key always selects the repo page; a key that has no page in the
+  build fails the page. Leave the key empty and select a bundle for the
+  fallback path; do not fall back to the slug.
+- Next can place the client components and CSS of every in-repo page in the
+  shared `/papers/[slug]` route chunk. Only the selected page's HTML is
+  rendered, but a plain paper page can download another paper's styles and
+  client code. This is an accepted tradeoff until a page gets its own route.
+- `record.json` is a tracked snapshot of the CMS record, not a runtime input.
+  Update it with the CMS when the DOI or authors change.
 - The CSS order of two Modules is not guaranteed. Prefer one owner for each
   property on shared elements.
 - `.woff2` fonts only.

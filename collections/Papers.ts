@@ -78,8 +78,9 @@ const validateNotebook: UploadFieldSingleValidation = async (value, { data, even
 
 /**
  * One row per paper. A paper needs only the fields in "Paper" and "Authors".
- * The "Body" tab adds an optional richer page: an interactive bundle made with
- * the paper kit, an uploaded notebook, or an article written here.
+ * The "Body" tab adds an optional richer page: an interactive page in
+ * `papers/` (or an uploaded bundle as fallback), an uploaded notebook, or an
+ * article written here.
  *
  * The CV sync does not touch this collection.
  */

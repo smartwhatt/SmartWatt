@@ -21,7 +21,7 @@ papers/
     README.md              how the page works and how its data is made
     record.json            the paper record: title, authors, DOI, summary, abstract
     src/
-      index.tsx            the page module: { name, contents, Body, Header?, Credits? }
+      index.tsx            the page module: { contents, Body, Header?, Credits? }
       ...                  components, data, CSS Modules
     assets/                clips, figures, and other static files
     scripts/               optional data-export scripts for the paper repository
@@ -40,8 +40,12 @@ git. `asset('clips/one.m4a')` in a paper returns
    citation.
 2. `lib/papers/repo-keys.ts` lists the keys that exist in code. The Payload
    config reads this file, so an unknown key is refused when an editor saves.
-3. `lib/papers/repo.ts` maps each key to the page module and loads it only when
-   that paper is shown.
+3. `lib/papers/repo.ts` maps each key to the page module and loads that module
+   on the server only when the paper is shown. Next can still put the client
+   components and CSS of every in-repo page into the shared `/papers/[slug]`
+   route chunk, so a plain paper page can download another paper's client code
+   and styles. It never renders another paper's HTML. This is an accepted
+   tradeoff until a page gets its own route segment.
 4. `components/papers/PaperView.tsx` renders the page's `Body`, `Header`, and
    `Credits` between the site header and the paper end matter.
 
@@ -57,7 +61,7 @@ ends before the abstract.
    ```tsx
    import type { RepoPaper } from '@/lib/papers/repo'
 
-   const page: RepoPaper = { name: 'my-paper', contents: [{ id: 'idea', label: 'The idea' }], Body }
+   const page: RepoPaper = { contents: [{ id: 'idea', label: 'The idea' }], Body }
    export default page
    ```
 
@@ -90,16 +94,27 @@ ends before the abstract.
   same element; the order of the two stylesheets is not guaranteed.
 - Keep the page's root elements inside the paper's own components. The site
   supplies the outer `<article>`, header, and end matter.
-- Use `.woff2` fonts only. The Audio Grounding page's `fonts.css` holds the
-  Noto Serif Thai faces; a new page can reuse them or add its own.
+- Use `.woff2` fonts only. Clips and figures go in `assets/`; font files may
+  stay in `src/fonts/` next to the `@font-face` CSS. The Audio Grounding page's
+  `fonts.css` holds the Noto Serif Thai faces; a new page can reuse them or add
+  its own.
 - The paper page is built code in this repository, so it is trusted like the
   rest of the site. Review a page's code before you deploy it.
 - `npm run papers:assets` is run by `predev` and `prebuild`. If you run
   `next dev` or `next build` directly, run `npm run papers:assets` first.
+- Before you commit, confirm that every `id` in `contents` is an `id` in the
+  page body and that every asset path that the data names exists under
+  `assets/`. The bundle path checks both; the in-repo path relies on this
+  step and on the browser check.
+- `record.json` is a tracked snapshot of the CMS record (title, authors, DOI,
+  and so on). The CMS is the source of truth; update both when the paper
+  metadata changes. The page does not read `record.json` at runtime.
 
 ## The bundle fallback
 
 A page that cannot live in this repository can still be an uploaded bundle:
 see [`docs/paper-bundles.md`](../docs/paper-bundles.md) and
 [`paper-kit/`](../paper-kit). On the **Body** tab, leave **Interactive key**
-empty and select a bundle. The in-repo page wins when both are set.
+empty and select a bundle. A non-empty key always selects the repo page; clear
+the key to switch back to a bundle. A key that is set but has no page in the
+build fails the page instead of falling through silently.
