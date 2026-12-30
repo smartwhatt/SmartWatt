@@ -72,7 +72,7 @@ Payload uses the `payload` Postgres schema. It does not touch the old `public` t
 - Collection **Education**: schools and honours.
 - Collection **Papers**: one record for each paper. See [Papers](#papers).
 - Collection **Paper files**: uploads for papers (PDF, slides, notebooks, figures, audio).
-- Collection **Paper bundles**: the zip of an interactive paper page. See [Paper bundles](docs/paper-bundles.md).
+- Collection **Paper bundles**: optional zip for an interactive page that cannot live in the repo. See [Paper bundles](docs/paper-bundles.md).
 - Collection **Users**: admin login.
 
 `sourceId` on Work, Experience, and Education makes content sync idempotent. Do not edit it
@@ -101,7 +101,7 @@ The page shows within one minute. No deploy is necessary. A draft gives a 404 pa
 | `None`        | Nothing. The abstract is the body.           | No            |
 | `Article`     | Rich text in the CMS.                        | No            |
 | `Notebook`    | A Jupyter notebook (`.ipynb`, nbformat 4).   | No            |
-| `Interactive` | A bundle made with the kit (a zip file).     | No            |
+| `Interactive` | A page in `papers/`, or an uploaded bundle.  | Page in repo  |
 
 A notebook renders on the server: Markdown, math (KaTeX), code (Shiki), images, tables,
 text, and tracebacks. The page runs no code from the notebook. Cell tags `remove-cell`,
@@ -118,29 +118,26 @@ last good page.
 
 ### Add an interactive paper
 
-The page of an interactive paper is not code in this repository. It is a small React
-project in its own folder that builds to one zip. Payload stores the zip, and the site
-renders its HTML, stylesheet, and script. Read [Paper bundles](docs/paper-bundles.md) for
-the format, the API of the kit, and the safety rules.
+Interactive paper pages live in this repository under [`papers/`](papers/README.md).
+Each page is one folder: `papers/<key>/` with `src/`, `assets/`, `scripts/`, and
+`record.json`. Next.js builds it with the site; there is no upload and no bundle to
+publish. Read [`papers/README.md`](papers/README.md) for the page contract and the
+registry.
 
-```bash
-npm run paper -- new ../smartwatt-paper-pages/<name> --name <name>
-npm run paper -- build ../smartwatt-paper-pages/<name>
-npm run paper -- publish ../smartwatt-paper-pages/<name>
-```
+1. Add `papers/<key>/src/index.tsx` and the paper's assets under
+   `papers/<key>/assets/`.
+2. Register the key in `lib/papers/repo-keys.ts` and `lib/papers/repo.ts`.
+3. In `/admin`, set the paper's **Body type** to `Interactive` and **Interactive
+   key** to `<key>`. The record still owns the title, authors, abstract, PDF, DOI,
+   and citation.
+4. `npm run dev` copies assets and starts the site. `npm run build` copies assets
+   and builds the page.
 
-`publish` builds the project, checks the zip, and sends it to `/dev/paper-bundle`. The
-route works only in development, and it needs `DEV_SEED_TOKEN` in `.env.local`. An
-existing paper gets the new bundle; a new slug becomes a draft made from the
-`record.json` of the project.
+Run `npm run papers:assets` after you change a file under `assets/`.
 
-Look at a published paper at `/papers/<slug>`. Look at a draft at
-`/dev/paper-preview/<slug>` while the dev server runs and you are signed in to
-`/admin`, or set the paper to **Published**.
-
-The starter template, the build, and the checks are in
-[`paper-kit/`](paper-kit). The agent skill for this work is
-[`.claude/skills/paper-page/SKILL.md`](.claude/skills/paper-page/SKILL.md).
+A page that cannot live in this repository can still be an uploaded bundle. See
+[Paper bundles](docs/paper-bundles.md) and [`paper-kit/`](paper-kit). The agent skill
+for paper-page work is [`.claude/skills/paper-page/SKILL.md`](.claude/skills/paper-page/SKILL.md).
 
 ### Home page
 

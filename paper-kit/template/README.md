@@ -1,7 +1,9 @@
 # __NAME__
 
 The interactive page of one paper on smartwatt.me. It builds into a bundle
-that the site stores in Payload.
+that the site stores in Payload. This is the fallback path: an interactive page
+that can live in the site repository belongs in `papers/<key>/` instead. See
+`papers/README.md` in the site repository.
 
 The build kit is in the site repository: `__SITE__/paper-kit`. Read
 `__SITE__/docs/paper-bundles.md` first.

@@ -51,6 +51,7 @@ export type Paper = {
   bibtex: string
   acknowledgment: string
   bodyType: PaperBodyType
+  interactiveKey: string
   bundle?: PaperBundleRef
   notebook?: PaperFile
   body: unknown
@@ -117,6 +118,7 @@ function mapPaper(doc: PaperDoc): Paper {
     bibtex: doc.bibtex ?? '',
     acknowledgment: doc.acknowledgment ?? '',
     bodyType: doc.bodyType,
+    interactiveKey: doc.interactiveKey ?? '',
     bundle: mapBundle(doc.bundle),
     notebook: mapFile(doc.notebook),
     body: doc.body ?? null,

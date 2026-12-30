@@ -5,8 +5,8 @@
  * and `react-dom/client` out of it. Math is in `@paper-kit/math`, because it
  * brings the KaTeX stylesheet and fonts.
  */
-export { ticks, niceDomain, percent, fixed, signed, vennDistance, type Domain } from './chart'
+export { ticks, niceDomain, percent, fixed, signed, vennDistance, type Domain } from '../../lib/papers/chart'
 export { Prose, Section } from './components/Section'
-export { default as Switch, type SwitchOption } from './components/Switch'
+export { default as Switch, type SwitchOption } from '../../components/papers/Switch'
 export { island, type Island } from './island'
 export { asset, definePaper, paper, site, type PaperPage } from './page'

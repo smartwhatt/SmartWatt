@@ -41,6 +41,14 @@ yarn-error.log*
 # local uploads when no Blob token is set
 /paper-files/
 
+# generated from papers/<name>/assets by npm run papers:assets
+/public/papers/
+
+# local caches and exports of papers/<name>/scripts
+/papers/*/.work/
+/papers/*/dist/
+/papers/**/__pycache__/
+
 # vercel
 .vercel
 

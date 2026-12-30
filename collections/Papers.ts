@@ -1,6 +1,7 @@
 import { NotFound, type CollectionAfterChangeHook, type CollectionAfterDeleteHook, type CollectionConfig, type UploadFieldSingleValidation } from 'payload'
 
 import { authenticated, publishedOrSignedIn } from '../lib/access'
+import { isRepoPaperKey, REPO_PAPER_KEYS } from '../lib/papers/repo-keys'
 import { slugify } from '../lib/papers/slug'
 
 /**
@@ -33,11 +34,16 @@ const afterDelete: CollectionAfterDeleteHook = async ({ doc }) => {
   return doc
 }
 
-/** A published interactive paper with no bundle gives a page with no body. */
+/**
+ * A published interactive paper needs a page: code in `papers/` selected by
+ * `interactiveKey`, or an uploaded bundle. With neither, the page has no body.
+ */
 const validateBundle: UploadFieldSingleValidation = (value, { data }) => {
-  const paper = data as { bodyType?: string; status?: string }
-  if (paper?.bodyType !== 'interactive' || paper?.status !== 'published' || value) return true
-  return 'A published interactive paper needs a bundle.'
+  const paper = data as { bodyType?: string; status?: string; interactiveKey?: string }
+  if (paper?.bodyType !== 'interactive') return true
+  if (paper?.interactiveKey) return true
+  if (paper?.status === 'published' && !value) return 'A published interactive paper needs a page key from papers/, or an uploaded bundle.'
+  return true
 }
 
 /**
@@ -72,8 +78,9 @@ const validateNotebook: UploadFieldSingleValidation = async (value, { data, even
 
 /**
  * One row per paper. A paper needs only the fields in "Paper" and "Authors".
- * The "Body" tab adds an optional richer page: an interactive bundle made with
- * the paper kit, an uploaded notebook, or an article written here.
+ * The "Body" tab adds an optional richer page: an interactive page in
+ * `papers/` (or an uploaded bundle as fallback), an uploaded notebook, or an
+ * article written here.
  *
  * The CV sync does not touch this collection.
  */
@@ -299,10 +306,20 @@ export const Papers: CollectionConfig = {
               defaultValue: 'none',
               options: [
                 { label: 'None: abstract, files, and citation only', value: 'none' },
-                { label: 'Interactive: an uploaded paper bundle', value: 'interactive' },
+                { label: 'Interactive: a page in papers/, or an uploaded bundle', value: 'interactive' },
                 { label: 'Notebook: an uploaded .ipynb file', value: 'notebook' },
                 { label: 'Article: rich text written here', value: 'article' },
               ],
+            },
+            {
+              name: 'interactiveKey',
+              type: 'text',
+              admin: {
+                condition: (data) => data?.bodyType === 'interactive',
+                description: `The page in papers/ for this paper. Use one of: ${REPO_PAPER_KEYS.join(', ')}. Leave empty when the page is an uploaded bundle.`,
+              },
+              validate: (value: string | null | undefined) =>
+                !value || isRepoPaperKey(value) || `The site has no page with this key. Use one of: ${REPO_PAPER_KEYS.join(', ')}.`,
             },
             {
               name: 'bundle',
@@ -311,15 +328,8 @@ export const Papers: CollectionConfig = {
               validate: validateBundle,
               admin: {
                 condition: (data) => data?.bodyType === 'interactive',
-                description: 'The interactive page, made with `npm run paper -- build`. Select an older bundle to go back to it.',
+                description: 'Optional. A page uploaded as a bundle, for a page that is not in papers/. To go back to an older bundle, clear Interactive key and select it.',
               },
-            },
-            {
-              // The old key of a page in code. Bundles replaced it. The column
-              // stays until a migration removes it, so a schema push drops no data.
-              name: 'interactiveKey',
-              type: 'text',
-              admin: { hidden: true },
             },
             {
               name: 'notebook',

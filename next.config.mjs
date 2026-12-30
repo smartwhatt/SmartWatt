@@ -44,7 +44,16 @@ const nextConfig = {
     // The dev server needs its own inline scripts and its socket. Check a paper
     // page in a production build or a preview deployment.
     if (process.env.NODE_ENV !== 'production') return []
-    return [{ source: '/papers/:path*', headers: [{ key: 'Content-Security-Policy', value: PAPER_CSP }] }]
+    return [
+      { source: '/papers/:path*', headers: [{ key: 'Content-Security-Policy', value: PAPER_CSP }] },
+      {
+        // Paper assets are copied under their plain names, not a content hash.
+        // Revalidate them so a changed clip or figure is not held by a browser
+        // or CDN for hours after a deploy. They are small and change rarely.
+        source: '/papers/:slug/assets/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' }],
+      },
+    ]
   },
 }
 

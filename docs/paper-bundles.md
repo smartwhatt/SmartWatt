@@ -1,16 +1,19 @@
-# Paper bundles
+# Paper bundles (optional fallback)
 
-An interactive paper page is not code in this repository. It is a small React
-project in its own folder that builds to one `.zip` file. Payload stores that
-zip and unpacks it to the Vercel Blob store. The site then puts the HTML of the
-bundle into the paper page and loads the stylesheet and the script of the
-bundle.
+Interactive paper pages now live in this repository under
+[`papers/`](../papers/README.md) and are built by Next.js with the site. This
+document describes the older uploaded-bundle path, which remains for a page
+that cannot live in this repository.
 
-This keeps the repository small. One paper adds one record in the CMS and one
-folder of files in the Blob store. It adds no code to this repository.
+A bundle is a small React project in its own folder that builds to one `.zip`
+file. Payload stores that zip and unpacks it to the Vercel Blob store. The site
+then puts the HTML of the bundle into the paper page and loads the stylesheet
+and the script of the bundle.
 
 The kit that makes a bundle is in [`paper-kit/`](../paper-kit): the build
-command, the page API, shared components, and the starter template.
+command, the page API, shared components, and the starter template. The Audio
+Grounding page does not use this path; it lives in
+[`papers/audio-grounding/`](../papers/audio-grounding/README.md).
 
 ## Quick start
 
@@ -42,8 +45,9 @@ Look at the page at `/papers/<slug>` when the paper is published, or at
 `/dev/paper-preview/<slug>` when it is a draft. The preview route exists only
 in development, and it asks for a signed-in editor: sign in at `/admin` first.
 
-To go back to an older bundle, open the paper in `/admin`, select the older
-bundle on the **Body** tab, and save.
+To go back to an older bundle, open the paper in `/admin`, clear the
+**Interactive key** on the **Body** tab, select the older bundle, and save. A
+non-empty key always selects the in-repo page.
 
 ## The project
 
@@ -210,9 +214,10 @@ from this site and its Blob store.
   paper stays private. Delete a record to remove its folder from the Blob store, when
   no other record has the same zip. A bundle that a paper uses cannot be
   deleted: select another bundle on that paper first.
-- **Papers**: on the **Body** tab, set **Body type** to `Interactive` and select
-  a bundle. A published interactive paper needs a bundle. The old
-  `interactiveKey` column stays for now and is hidden in the admin panel.
+- **Papers**: on the **Body** tab, set **Body type** to `Interactive`. Set
+  **Interactive key** to a page in `papers/`, or leave it empty and select a
+  bundle for the fallback path. A published interactive paper needs one of the
+  two. When both are set, the in-repo page wins.
 
 ## Checks before a deploy
 

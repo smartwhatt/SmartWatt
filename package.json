@@ -3,8 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "papers:assets": "node scripts/papers/copy-assets.mjs",
+    "predev": "npm run papers:assets",
     "dev": "next dev",
-    "devsafe": "rm -rf .next && next dev",
+    "devsafe": "npm run papers:assets && rm -rf .next && next dev",
+    "prebuild": "npm run papers:assets",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

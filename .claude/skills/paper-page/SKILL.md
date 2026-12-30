@@ -1,101 +1,97 @@
 ---
 name: paper-page
-description: Add or change an interactive paper page on smartwatt.me. Use when a paper needs figures, data, or interaction beyond the abstract, when an existing bundled paper page must change, or when a bundle must be published or debugged. The page lives outside this repository and reaches the site as a zip bundle.
+description: Add or change an interactive paper page on smartwatt.me. Use when a paper needs figures, data, or interaction beyond the abstract, or when an existing page under papers/ must change. In-repo pages are code under papers/<key>/ built by Next.js with the site; an uploaded bundle is only an optional fallback.
 ---
 
 # Paper pages
 
-An interactive paper page is a small React project in its own folder. It builds
-to one zip. Payload stores the zip, unpacks it to the Blob store, and the site
-renders its HTML. Read [`docs/paper-bundles.md`](../../../docs/paper-bundles.md)
-before you change the kit or the upload path.
+Interactive paper pages live **in this repository** under `papers/<key>/` and
+are built by Next.js with the site. They are tracked by git, deploy with the
+app, and need no upload. Read [`papers/README.md`](../../../papers/README.md)
+before you change a page.
 
-**Do not add paper code to this repository.** The repository holds the kit
-(`paper-kit/`) and the site side. A paper holds its own components, data, and
-assets.
+The uploaded-bundle path in [`docs/paper-bundles.md`](../../../docs/paper-bundles.md)
+exists only for a page that cannot live in this repository. Do not use it for
+a new page unless the owner asks for it.
 
 ## Workflow
 
-Work from the repository root. Each step must pass before the next one.
+Work from the repository root. Read the paper's `papers/<key>/README.md` and
+`src/index.tsx` first.
 
-1. **Make the project** (only for a new paper):
+1. **Write the page.** `papers/<key>/src/index.tsx` default-exports a
+   `RepoPaper` (`lib/papers/repo.ts`):
 
-   ```bash
-   npm run paper -- new ../smartwatt-paper-pages/<name> --name <name>
+   ```tsx
+   const page: RepoPaper = {
+     contents: [{ id: 'idea', label: 'The idea' }],
+     Body,
+   }
+   export default page
    ```
 
-2. **Write the page.** `src/index.tsx` exports
-   `definePaper({ name, contents, Body, Header?, Credits? })`. Use `Section`
-   and `Prose` for the layout of the site, `asset('…')` for a file in
-   `assets/`, and `island('name', Component)` for the only part that needs
-   JavaScript. Export each island from `src/islands.ts`. An island gets its
-   props as JSON, so pass no function and no element.
+   `Body` is rendered between the site header and the paper end matter.
+   `Header` (a small figure for the header aside) and `Credits` (data credits
+   under the citation) are optional. The site still owns the header, abstract,
+   files, DOI, and citation from the CMS; do not repeat them in `Body`.
 
-3. **Fill `record.json`.** It supplies the draft paper when the slug is new:
-   `title`, `year`, `slug`, `authors`, `summary`, `abstract`, `keywords`,
-   `venue`, `venueFull`, `publishedAt`, `copyrightNotice`, `acknowledgment`.
+2. **Style it with the site.** Import `site` from
+   `@/components/site/site.module.css`, and `paper` from
+   `@/components/papers/paper.module.css` if you need the credits line. Keep
+   the paper's own styles in its `*.module.css` files. Never set the same CSS
+   property from a site class and a paper class on one element.
 
-4. **Build:**
+3. **Make interactive figures client components.** Add `'use client'` at the
+   top of the file, use React state and DOM handlers normally, and pass only
+   JSON data as props from the body. A figure that needs no interaction stays
+   a server component. There is no `island()` wrapper for in-repo pages.
 
-   ```bash
-   npm run paper -- build ../smartwatt-paper-pages/<name>
-   ```
+4. **Static files.** Put clips, images, and fonts under `papers/<key>/assets/`
+   (fonts may stay in `src/fonts/` when CSS `@font-face` refers to them).
+   `npm run papers:assets` copies `assets/` to
+   `public/papers/<key>/assets/`; the copy is generated and ignored by git.
+   A small `asset()` helper in the paper returns `/papers/<key>/assets/…`.
 
-   The build fails with a message that names the file and the rule. Fix the
-   project; do not edit `dist/`.
+5. **Register the page (new papers only).** Add the key to
+   `lib/papers/repo-keys.ts` and its loader to `lib/papers/repo.ts`. The
+   Payload config reads the keys file, so an unknown CMS key is refused.
 
-5. **Check the zip:**
+6. **Set the CMS record.** In `/admin`, set **Body type** to `Interactive` and
+   **Interactive key** to `<key>`. The paper record still holds the title,
+   authors, abstract, PDF, slides, DOI, and citation. Drafts are 404 in
+   production; use `/dev/paper-preview/<slug>` while signed in during
+   development.
 
-   ```bash
-   npm run paper -- check ../smartwatt-paper-pages/<name>/dist/<name>.zip
-   ```
+7. **Build and look at the page.** Run `npm run papers:assets` after an asset
+   change, then `npm run dev` (or `npm run build`). Check the page at 1280 px
+   and 375 px, with reduced motion, and use each interactive control. Then run
+   `npx tsc --noEmit`, `npm run lint`, and `npm run build`.
 
-6. **Publish to the dev server** (the server must run, and `.env.local` must
-   have `DEV_SEED_TOKEN` and `BLOB_READ_WRITE_TOKEN`):
-
-   ```bash
-   npm run paper -- publish ../smartwatt-paper-pages/<name> [--slug <slug>]
-   ```
-
-7. **Look at the page.** A published paper: `http://localhost:3000/papers/<slug>`.
-   A draft: `http://localhost:3000/dev/paper-preview/<slug>`. Test 1280 px and
-   375 px, and test with reduced motion.
-
-8. **Before you commit site-side work:** `npx tsc --noEmit`, `npm run lint`,
-   `npm run build`. Screenshot a change to the page and compare it with the
-   page before the change.
-
-## The contract
-
-- One root element for `body`, `header`, and `credits`.
-- No `<script>`, `<iframe>`, `<object>`, `<embed>`, `<base>`, `<meta>`, `<link>`,
-  or `<form>`. No inline event handler. No `javascript:` address.
-- A class of the site is `sw:site.prose` (and the other names in
-  `SHARED_CLASSES` of `paper-kit/contract.ts`). A class of the paper is local.
-- Do not set the same CSS property from a site class and a paper class on the
-  same element. The order of the two stylesheets is not guaranteed.
-- `.woff2` fonts only.
-
-## Trust
-
-A bundle runs its own JavaScript in the site's origin, next to `/admin`. Upload
-only a bundle that you built or read. Never publish a bundle from an untrusted
-source. Only an account ID in `BUNDLE_EDITOR_IDS` can write a bundle in `/admin`.
-The bundle files are public and unlisted, so a draft bundle is not confidential.
+8. **Check the contract before a commit.** Each `id` in `contents` must be an
+   `id` in the page body, and each asset path named in the data must exist
+   under `papers/<key>/assets/`. The in-repo path does not run the bundle
+   build's checks, so check both by hand or with the browser.
 
 ## Traps
 
-- The site keeps the header, the abstract, the files, and the citation. A
-  bundle supplies only the body, an optional header figure, and optional data
-  credits. Do not repeat the abstract in `Body`.
-- `contents` in `definePaper` must match the `id` of each section, or the build
-  stops.
-- An island cannot use a class of the site (`site.…`), because the browser code
-  does not know the real class name. Use a local class inside the island.
-- A bundle zip that does not change does not make a new record. Change the
-  project, not the manifest.
-- `publish` normalizes the slug. If `record.json` has no slug, the bundle name
-  is the slug.
-- The draft preview asks for a signed-in editor: sign in at `/admin` first.
-- The dev route `/dev/paper-bundle` and the preview route exist only in
-  development. In production, use `/admin`.
+- `public/papers/` is generated from `papers/*/assets/`. Edit the source
+  folder, not the copy; a fresh clone needs `npm run papers:assets` or
+  `npm run dev`/`build` first.
+- Adding `papers/<key>/` without a registry entry does nothing. Adding a key
+  without a folder breaks the build.
+- `interactiveKey` is validated against `REPO_PAPER_KEYS` when an editor saves.
+  A non-empty key always selects the repo page; a key that has no page in the
+  build fails the page. Leave the key empty and select a bundle for the
+  fallback path; do not fall back to the slug.
+- Next can place the client components and CSS of every in-repo page in the
+  shared `/papers/[slug]` route chunk. Only the selected page's HTML is
+  rendered, but a plain paper page can download another paper's styles and
+  client code. This is an accepted tradeoff until a page gets its own route.
+- `record.json` is a tracked snapshot of the CMS record, not a runtime input.
+  Update it with the CMS when the DOI or authors change.
+- The CSS order of two Modules is not guaranteed. Prefer one owner for each
+  property on shared elements.
+- `.woff2` fonts only.
+- A page in this repository is trusted code, like the rest of the site.
+  Review it before a deploy. A bundle that is uploaded from outside the repo
+  has extra rules and warnings; see `docs/paper-bundles.md`.
