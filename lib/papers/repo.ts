@@ -25,7 +25,7 @@ const PAGES: Record<RepoPaperKey, () => Promise<{ default: RepoPaper }>> = {
 }
 
 export async function loadRepoPaper(key: string): Promise<RepoPaper | null> {
-  if (!(key in PAGES)) return null
+  if (!Object.hasOwn(PAGES, key)) return null
   const page = await PAGES[key as RepoPaperKey]()
   return page.default
 }
